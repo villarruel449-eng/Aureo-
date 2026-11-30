@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Este documento se crea manualmente desde Firebase Console.
+    // Ningún usuario puede darse permisos de administrador desde la app.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Solo administradores autenticados pueden consultar o modificar franquicias.
+    match /franquicias/{franquiciaId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /pedidos/{pedidoId} {
+      // El cliente puede crear un pedido nuevo, pero no leer el listado ni alterarlo.
+      allow create: if request.resource.data.keys().hasAll([
+          'nombre', 'direccion', 'items', 'total', 'estado', 'timestamp', 'timestampMs'
+        ])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 100
+        && request.resource.data.direccion is string
+        && request.resource.data.direccion.size() > 0
+        && request.resource.data.direccion.size() <= 300
+        && request.resource.data.items is map
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.estado == 'nuevo'
+        && request.resource.data.timestampMs is int;
+
+      // El seguimiento público funciona únicamente con el ID exacto del pedido.
+      allow get: if true;
+      // Historial y cambios de estado quedan reservados a administradores.
+      allow list, update, delete: if isAdmin();
+    }
+
+    // Todo lo demás queda cerrado por defecto.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
