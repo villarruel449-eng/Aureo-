@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AUREO — Repartidor</title>
+<meta name="theme-color" content="#D4AF37">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#D4AF37; --gold-dark:#A8882A; --gold-light:#F2D472; --bg:#0A0A0A; --surface:#141414; --border:rgba(212,175,55,0.18); --text:#F0EAD6; --dim:#8A7A5A; --green:#4caf50; --red:#f44336; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { background:var(--bg); color:var(--text); font-family:'Montserrat',sans-serif; min-height:100vh; }
+  header { padding:16px 20px; border-bottom:1px solid var(--border); text-align:center; position:sticky; top:0; background:rgba(10,10,10,.95); z-index:10; }
+  .logo { font-family:'Playfair Display',serif; font-size:22px; font-weight:900; letter-spacing:6px; }
+  .logo span { color:var(--gold); }
+  .sub { font-size:9px; letter-spacing:4px; color:var(--dim); text-transform:uppercase; }
+  main { max-width:520px; margin:0 auto; padding:16px 16px 40px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:12px; }
+  .card.activo { border-color:var(--gold); box-shadow:0 0 0 3px rgba(212,175,55,.12); }
+  .nombre { font-size:15px; font-weight:600; }
+  .dir { font-size:13px; color:var(--gold-light); margin:4px 0 8px; }
+  .items { font-size:12px; color:var(--dim); margin-bottom:10px; }
+  .tot { font-family:'Playfair Display',serif; color:var(--gold); font-weight:700; margin-bottom:12px; }
+  .btn { width:100%; padding:14px; border:none; border-radius:6px; font-family:'Montserrat',sans-serif; font-weight:600; font-size:12px; letter-spacing:2px; text-transform:uppercase; cursor:pointer; }
+  .btn-go { background:linear-gradient(135deg,var(--gold-dark),var(--gold),var(--gold-light)); color:#0A0A0A; }
+  .btn-ok { background:var(--green); color:#fff; }
+  .btn-map { background:transparent; border:1px solid var(--border); color:var(--gold); margin-bottom:8px; }
+  .gps { font-size:11px; color:var(--dim); margin-bottom:10px; }
+  .gps b { color:var(--green); }
+  .empty { text-align:center; color:var(--dim); font-size:13px; padding:50px 10px; }
+  .login { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:99; }
+  .login-box { width:90%; max-width:340px; text-align:center; }
+  .login-box input { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:4px; color:var(--text); padding:14px; margin-top:12px; font-size:14px; outline:none; }
+  .login-box .btn { margin-top:14px; }
+  .err { color:var(--red); font-size:11px; margin-top:8px; display:none; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--surface); border:1px solid var(--gold); padding:10px 20px; border-radius:30px; font-size:12px; display:none; z-index:200; }
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <div class="login-box">
+    <div class="logo">AURE<span>O</span></div>
+    <div class="sub" style="margin-bottom:18px">Panel repartidor</div>
+    <input id="u" type="text" placeholder="Usuario" autocomplete="off">
+    <input id="p" type="password" placeholder="Contraseña">
+    <button class="btn btn-go" onclick="entrar()">Ingresar</button>
+    <div class="err" id="err">Usuario o contraseña incorrectos</div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">AURE<span>O</span></div>
+  <div class="sub">Repartidor</div>
+</header>
+<main>
+  <div class="gps" id="gps"></div>
+  <div id="lista"><div class="empty">Cargando pedidos…</div></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const app = initializeApp({
+    apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
+    authDomain: "aureo-app-3b6f8.firebaseapp.com",
+    projectId: "aureo-app-3b6f8",
+    storageBucket: "aureo-app-3b6f8.firebasestorage.app",
+    messagingSenderId: "432222510175",
+    appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
+  });
+  const db = getFirestore(app);
+
+  const USUARIO = 'aureo', PASSWORD = 'admin2026';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt = n => '$' + (n || 0).toLocaleString('es-AR');
+  const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 2500); };
+
+  let pedidos = [], watchId = null, activoId = null, ultimoEnvio = 0, wakeLock = null, escuchando = false;
+  try { activoId = localStorage.getItem('aureo_entrega_activa'); } catch (e) {}
+
+  window.entrar = () => {
+    if (document.getElementById('u').value.trim() === USUARIO && document.getElementById('p').value.trim() === PASSWORD) {
+      try { sessionStorage.setItem('aureo_admin_auth', '1'); } catch (e) {}
+      mostrar();
+    } else document.getElementById('err').style.display = 'block';
+  };
+  function mostrar() {
+    document.getElementById('login').style.display = 'none';
+    if (!escuchando) { escuchando = true; escuchar(); }
+  }
+  let auth = false;
+  try { auth = sessionStorage.getItem('aureo_admin_auth') === '1'; } catch (e) {}
+  if (auth) mostrar();
+
+  function escuchar() {
+    onSnapshot(collection(db, 'pedidos'), snap => {
+      pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(p => p.estado === 'preparando' || p.estado === 'en_camino')
+        .sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0));
+      // retomar GPS si había una entrega activa
+      const act = pedidos.find(p => p.id === activoId && p.estado === 'en_camino');
+      if (act && watchId === null) iniciarGPS(act.id);
+      if (!act && activoId && watchId !== null) detenerGPS();
+      render();
+    }, err => { console.error(err); document.getElementById('lista').innerHTML = '<div class="empty">Error de conexión</div>'; });
+  }
+
+  function render() {
+    const l = document.getElementById('lista');
+    if (!pedidos.length) { l.innerHTML = '<div class="empty">No hay pedidos listos para entregar.<br>Cuando el admin los marque como "Preparando" aparecen acá.</div>'; return; }
+    l.innerHTML = pedidos.map(p => {
+      const enCamino = p.estado === 'en_camino';
+      const items = Object.entries(p.items || {}).map(([k, v]) => `${esc(v)}x ${esc(k)}`).join(' · ');
+      const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((p.direccion || '') + ', Buenos Aires');
+      return `<div class="card ${enCamino ? 'activo' : ''}">
+        <div class="nombre">${esc(p.nombre)}</div>
+        <div class="dir">📍 ${esc(p.direccion)}</div>
+        <div class="items">${items}</div>
+        <div class="tot">${fmt(p.total)}</div>
+        <button class="btn btn-map" onclick="window.open('${maps}','_blank')">Abrir en Google Maps</button>
+        ${enCamino
+          ? `<button class="btn btn-ok" onclick="entregar('${p.id}')">✔ Marcar entregado</button>`
+          : `<button class="btn btn-go" onclick="salir('${p.id}')">🛵 Salir a entregar</button>`}
+      </div>`;
+    }).join('');
+  }
+
+  window.salir = async id => {
+    if (!('geolocation' in navigator)) { toast('Este celular no tiene GPS'); return; }
+    try {
+      await updateDoc(doc(db, 'pedidos', id), { estado: 'en_camino', salidaMs: Date.now() });
+      iniciarGPS(id);
+      toast('Entrega iniciada: el cliente te ve en el mapa');
+    } catch (e) { console.error(e); toast('⚠ No se pudo iniciar'); }
+  };
+
+  window.entregar = async id => {
+    try {
+      await updateDoc(doc(db, 'pedidos', id), { estado: 'entregado', entregadoMs: Date.now() });
+      if (id === activoId) detenerGPS();
+      toast('✦ Pedido entregado');
+    } catch (e) { console.error(e); toast('⚠ No se pudo actualizar'); }
+  };
+
+  function iniciarGPS(id) {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    activoId = id;
+    try { localStorage.setItem('aureo_entrega_activa', id); } catch (e) {}
+    pedirPantalla();
+    watchId = navigator.geolocation.watchPosition(pos => {
+      const ahora = Date.now();
+      document.getElementById('gps').innerHTML = '<b>● GPS activo</b> — compartiendo tu ubicación con el cliente';
+      if (ahora - ultimoEnvio < 4000) return; // máx 1 envío cada 4 s
+      ultimoEnvio = ahora;
+      updateDoc(doc(db, 'pedidos', id), {
+        deliveryLat: pos.coords.latitude,
+        deliveryLng: pos.coords.longitude,
+        deliveryTs: ahora
+      }).catch(e => console.error(e));
+    }, err => {
+      document.getElementById('gps').textContent = '⚠ Activá el permiso de ubicación (GPS) para este sitio';
+      console.error(err);
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  }
+
+  function detenerGPS() {
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = null; activoId = null;
+    try { localStorage.removeItem('aureo_entrega_activa'); } catch (e) {}
+    document.getElementById('gps').textContent = '';
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  }
+
+  async function pedirPantalla() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watchId !== null) pedirPantalla(); });
+</script>
+</body>
+</html>
