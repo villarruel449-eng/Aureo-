@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, getDoc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
@@ -39,6 +39,7 @@
   window.firebaseCollection = collection;
   window.firebaseOnSnapshot = onSnapshot;
   window.firebaseDoc = doc;
+  window.firebaseGetDoc = getDoc;
   window.firebaseUpdateDoc = updateDoc;
   window.firebaseQuery = query;
   window.firebaseOrderBy = orderBy;
@@ -152,6 +153,7 @@
 
   <main>
     <div class="conexion-pill"><span class="conexion-dot"></span> Conectado en tiempo real</div>
+    <div id="firebaseDiag" style="font-size:10px;color:#b8a978;text-align:center;word-break:break-all;margin:-8px 0 14px">Verificando administrador...</div>
 
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Pedidos hoy</div></div>
@@ -212,10 +214,19 @@ async function logout(){
 }
 
 document.addEventListener('keydown', e=>{ if(e.key==='Enter') login(); });
-function mostrarPanel(user){
+async function mostrarPanel(user){
   if(!user) return;
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('panel').style.display='block';
+  const diag=document.getElementById('firebaseDiag');
+  diag.textContent='Proyecto: aureo-app-3b6f8 | UID conectado: '+user.uid+' | Verificando documento admins...';
+  try{
+    const adminDoc=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'admins',user.uid));
+    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Documento admins: '+(adminDoc.exists()?'ENCONTRADO':'NO ENCONTRADO');
+  }catch(err){
+    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
+    console.error('Diagnóstico admins:',err);
+  }
   iniciarEscucha();
 }
 
