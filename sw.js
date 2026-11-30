@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aureo-cache-v6';
+const CACHE_NAME = 'aureo-cache-v7';
 const ASSETS = [
   './index.html',
   './admin.html',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', e => {
   const host = new URL(e.request.url).hostname;
   // En vivo: Firestore, geocodificación y mapas siempre van a la red
   if (host.includes('googleapis.com') && host.startsWith('firestore')) return;
-  if (host.includes('nominatim') || host.endsWith('tile.openstreetmap.org')) return;
+  if (host.includes('nominatim') || host.endsWith('tile.openstreetmap.org') || host.includes('google.com') || host.includes('googleapis.com') || host.includes('gstatic.com')) return;
   e.respondWith(
     caches.match(e.request).then(response => {
       if (response) return response;
