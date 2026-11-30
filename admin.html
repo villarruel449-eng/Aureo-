@@ -183,7 +183,8 @@ async function login(){
   error.style.display='none';
   try{
     if(!window.firebaseSignIn) throw new Error('Firebase Authentication todavía no está listo.');
-    await window.firebaseSignIn(email,password);
+    const credential = await window.firebaseSignIn(email,password);
+    mostrarPanel(credential.user);
   }catch(err){
     console.error('Error de inicio de sesión:',err);
     error.textContent=err.code==='auth/invalid-credential'?'Correo o contraseña incorrectos':(err.code==='auth/too-many-requests'?'Demasiados intentos. Esperá y probá nuevamente.':'No se pudo iniciar sesión: '+(err.code||err.message));
@@ -198,12 +199,21 @@ async function logout(){
 }
 
 document.addEventListener('keydown', e=>{ if(e.key==='Enter') login(); });
+function mostrarPanel(user){
+  if(!user) return;
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('panel').style.display='block';
+  iniciarEscucha();
+}
+
 window.addEventListener('aureoAuthChanged', e=>{
   const user=e.detail.user;
-  document.getElementById('loginScreen').style.display=user?'none':'flex';
-  document.getElementById('panel').style.display=user?'block':'none';
-  if(user) iniciarEscucha();
-  else if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+  if(user) mostrarPanel(user);
+  else {
+    document.getElementById('loginScreen').style.display='flex';
+    document.getElementById('panel').style.display='none';
+    if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+  }
 });
 
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
@@ -212,6 +222,7 @@ function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 function estadoLabel(e){ return {nuevo:'Nuevo',preparando:'Preparando',en_camino:'En camino',entregado:'Entregado',cancelado:'Cancelado'}[e]||e; }
 
 function iniciarEscucha(){
+  if(unsubscribe) return;
   if(!window.firebaseReady){
     setTimeout(iniciarEscucha, 300);
     return;
@@ -225,7 +236,7 @@ function iniciarEscucha(){
     renderTodo();
   }, (error)=>{
     console.error(error);
-    document.getElementById('pedidosList').innerHTML='<div class="empty">Error de conexión con la base de datos</div>';
+    document.getElementById('pedidosList').innerHTML='<div class="empty">Error al cargar pedidos: '+(error.code||error.message||'error desconocido')+'</div>';
   });
 }
 
