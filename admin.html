@@ -11,7 +11,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, onSnapshot, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -28,6 +28,7 @@
   window.firebaseAuth = auth;
   window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
   window.firebaseSignOut = () => signOut(auth);
+  await setPersistence(auth, browserLocalPersistence);
   onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
   window.firebaseDB = db;
@@ -227,12 +228,9 @@ function iniciarEscucha(){
     setTimeout(iniciarEscucha, 300);
     return;
   }
-  const q = window.firebaseQuery(
-    window.firebaseCollection(window.firebaseDB,'pedidos'),
-    window.firebaseOrderBy('timestampMs','desc')
-  );
+  const q = window.firebaseQuery(window.firebaseCollection(window.firebaseDB,'pedidos'));
   unsubscribe = window.firebaseOnSnapshot(q, (snapshot)=>{
-    pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
+    pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() })).sort((a,b)=>(Number(b.timestampMs)||0)-(Number(a.timestampMs)||0));
     renderTodo();
   }, (error)=>{
     console.error(error);
