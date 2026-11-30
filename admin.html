@@ -26,12 +26,12 @@
   const db = getFirestore(app);
   const auth = getAuth(app);
   window.firebaseAuth = auth;
-  try {
-    await setPersistence(auth, browserLocalPersistence);
-  } catch (persistenceError) {
-    console.error("No se pudo configurar la persistencia local de Firebase:", persistenceError);
-  }
+  // Publicar las funciones de autenticación inmediatamente; no bloquear el inicio
+  // de Firebase esperando la persistencia del navegador.
   window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+  setPersistence(auth, browserLocalPersistence).catch(persistenceError => {
+    console.warn("No se pudo configurar la persistencia local de Firebase:", persistenceError);
+  });
   window.firebaseSignOut = () => signOut(auth);
   onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
@@ -187,7 +187,15 @@ async function login(){
   const error=document.getElementById('loginError');
   error.style.display='none';
   try{
-    if(!window.firebaseSignIn) throw new Error('Firebase Authentication todavía no está listo.');
+    // El script clásico puede ejecutarse antes que el módulo Firebase.
+    // Esperar a que el módulo anuncie que terminó de inicializarse.
+    if(!window.firebaseSignIn){
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error('Firebase no pudo inicializarse. Recargá la página y probá nuevamente.')),12000);
+        window.addEventListener('firebaseReady',()=>{clearTimeout(timeout);resolve();},{once:true});
+      });
+    }
+    if(!window.firebaseSignIn) throw new Error('Firebase Authentication no pudo inicializarse.');
     const credential = await window.firebaseSignIn(email,password);
     mostrarPanel(credential.user);
   }catch(err){
