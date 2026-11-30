@@ -200,14 +200,8 @@ function logout(){
   document.getElementById('panel').style.display='none';
 }
 document.addEventListener('keydown', function(e){
-    if(e.key === 'Enter'){
-        login();
-    }
+  if(e.key === 'Enter' && document.getElementById('loginScreen').style.display !== 'none') login();
 });
-if(sessionStorage.getItem('aureo_admin_auth')==='1'){
-  document.getElementById('loginScreen').style.display='none';
-  document.getElementById('panel').style.display='block';
-}
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
@@ -323,4 +317,18 @@ function exportarCSV(){
   mostrarToast('✦ CSV exportado');
 }
 function mostrarToast(msg){
-  const t=document.getElementById(
+  const t=document.getElementById('toast');
+  if(!t) return;
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+if(sessionStorage.getItem('aureo_admin_auth')==='1'){
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('panel').style.display='block';
+  iniciarEscucha();
+}
+</script>
+</body>
+</html>
