@@ -154,7 +154,7 @@
     <input class="modal-input" id="fTelefono" placeholder="Teléfono WhatsApp">
     <div class="modal-btns">
       <button class="modal-btn-cancel" onclick="cerrarModal()">Cancelar</button>
-      <button class="modal-btn-save" onclick="guardarFranquicia()">GUARDAR</button>
+      <button class="modal-btn-save" id="btnGuardarFranquicia" type="button">GUARDAR</button>
     </div>
   </div>
 </div>
@@ -283,13 +283,20 @@ function abrirModal(){
 function cerrarModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
 
 async function guardarFranquicia(){
+  const boton=document.getElementById('btnGuardarFranquicia');
+  if(boton.disabled) return;
   const nombre=document.getElementById('fNombre').value.trim();
   const zona=document.getElementById('fZona').value.trim();
   const encargado=document.getElementById('fEncargado').value.trim();
   const telefono=document.getElementById('fTelefono').value.trim();
   if(!nombre||!zona||!encargado){ mostrarToast('Completá todos los campos'); return; }
 
+  boton.disabled=true;
+  boton.textContent='GUARDANDO...';
   try{
+    if(!window.firebaseReady || !window.firebaseDB || !window.firebaseAddDoc || !window.firebaseUpdateDoc){
+      throw new Error('Firebase todavía no está listo. Revisá la conexión e intentá nuevamente.');
+    }
     if(editIndex!==null){
       const f=franquiciasCache[editIndex];
       await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'franquicias',f.id),{ nombre, zona, encargado, telefono });
@@ -301,8 +308,16 @@ async function guardarFranquicia(){
       mostrarToast('✦ Franquicia agregada');
     }
     cerrarModal();
-  } catch(err){ console.error(err); mostrarToast('⚠ Error al guardar'); }
+  } catch(err){
+    console.error('Error guardando franquicia:',err);
+    mostrarToast('⚠ '+(err.code || err.message || 'Error al guardar'));
+  } finally {
+    boton.disabled=false;
+    boton.textContent='GUARDAR';
+  }
 }
+
+document.getElementById('btnGuardarFranquicia').addEventListener('click', guardarFranquicia);
 
 function mostrarToast(msg){
   const t=document.getElementById('toast');
