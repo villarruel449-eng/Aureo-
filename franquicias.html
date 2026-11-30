@@ -23,6 +23,11 @@
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
+  const auth = getAuth(app);
+  window.firebaseAuth = auth;
+  window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+  window.firebaseSignOut = () => signOut(auth);
+  onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
   window.firebaseDB = db;
   window.firebaseCollection = collection;
@@ -115,7 +120,7 @@
   <div class="login-box">
     <div class="login-logo">AURE<span>O</span></div>
     <div class="login-sub">Central de Franquicias</div>
-    <input class="login-input" id="loginUser" type="text" placeholder="Usuario" autocomplete="off">
+    <input class="login-input" id="loginUser" type="text" type="email" placeholder="Correo administrador" autocomplete="username">
     <input class="login-input" id="loginPass" type="password" placeholder="Contraseña">
     <button class="login-btn" onclick="login()">INGRESAR</button>
     <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
@@ -160,33 +165,41 @@
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const USUARIO='aureo', PASSWORD='admin2026';
 let franquiciasCache=[];
 let pedidosCache=[];
 let unsubFranq=null, unsubPed=null;
 
-function login(){
-  const u=document.getElementById('loginUser').value.trim();
-  const p=document.getElementById('loginPass').value.trim();
-  if(u===USUARIO&&p===PASSWORD){
-    sessionStorage.setItem('aureo_admin_auth','1');
-    document.getElementById('loginScreen').style.display='none';
-    document.getElementById('panel').style.display='block';
-    iniciarEscucha();
-  } else { document.getElementById('loginError').style.display='block'; }
+async function login(){
+  const email=document.getElementById('loginUser').value.trim();
+  const password=document.getElementById('loginPass').value;
+  const error=document.getElementById('loginError');
+  error.style.display='none';
+  try{
+    if(!window.firebaseSignIn) throw new Error('Firebase Authentication todavía no está listo.');
+    await window.firebaseSignIn(email,password);
+  }catch(err){
+    console.error('Error de inicio de sesión:',err);
+    error.textContent=err.code==='auth/invalid-credential'?'Correo o contraseña incorrectos':(err.code==='auth/too-many-requests'?'Demasiados intentos. Esperá y probá nuevamente.':'No se pudo iniciar sesión: '+(err.code||err.message));
+    error.style.display='block';
+  }
 }
-function logout(){
-  sessionStorage.removeItem('aureo_admin_auth');
-  if(unsubFranq) unsubFranq();
-  if(unsubPed) unsubPed();
-  document.getElementById('loginScreen').style.display='flex';
-  document.getElementById('panel').style.display='none';
+async function logout(){
+  if(unsubFranq){unsubFranq();unsubFranq=null;}
+  if(unsubPed){unsubPed();unsubPed=null;}
+  try{if(window.firebaseSignOut) await window.firebaseSignOut();}
+  catch(err){console.error('Error al cerrar sesión:',err);}
 }
 document.addEventListener('keydown', e=>{ if(e.key==='Enter') login(); });
-if(sessionStorage.getItem('aureo_admin_auth')==='1'){
-  document.getElementById('loginScreen').style.display='none';
-  document.getElementById('panel').style.display='block';
-}
+window.addEventListener('aureoAuthChanged', e=>{
+  const user=e.detail.user;
+  document.getElementById('loginScreen').style.display=user?'none':'flex';
+  document.getElementById('panel').style.display=user?'block':'none';
+  if(user) iniciarEscucha();
+  else {
+    if(unsubFranq){unsubFranq();unsubFranq=null;}
+    if(unsubPed){unsubPed();unsubPed=null;}
+  }
+});
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 
