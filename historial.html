@@ -11,6 +11,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -23,6 +24,11 @@
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
+  const auth = getAuth(app);
+  window.firebaseAuth = auth;
+  window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+  window.firebaseSignOut = () => signOut(auth);
+  onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
   window.firebaseDB = db;
   window.firebaseCollection = collection;
@@ -111,7 +117,7 @@
   <div class="login-box">
     <div class="login-logo">AURE<span>O</span></div>
     <div class="login-sub">Historial de Pedidos</div>
-    <input class="login-input" id="loginUser" type="text" placeholder="Usuario" autocomplete="off">
+    <input class="login-input" id="loginUser" type="email" placeholder="Correo electrónico" autocomplete="email">
     <input class="login-input" id="loginPass" type="password" placeholder="Contraseña">
     <button class="login-btn" onclick="login()">INGRESAR</button>
     <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
@@ -176,28 +182,30 @@
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const USUARIO='aureo', PASSWORD='admin2026';
+let authReady = false;
 let pedidosCache=[];
 let filtroPeriodo='todos', filtroEstado='todos';
 let unsubscribe=null;
 
-function login(){
-  const u=document.getElementById('loginUser').value.trim();
-  const p=document.getElementById('loginPass').value.trim();
-  if(u===USUARIO&&p===PASSWORD){
-    sessionStorage.setItem('aureo_admin_auth','1');
-    document.getElementById('loginScreen').style.display='none';
-    document.getElementById('panel').style.display='block';
-    iniciarEscucha();
-  } else {
-    document.getElementById('loginError').style.display='block';
+async function login(){
+  const email=document.getElementById('loginUser').value.trim();
+  const password=document.getElementById('loginPass').value;
+  const error=document.getElementById('loginError');
+  error.style.display='none';
+  try {
+    if(!window.firebaseSignIn) throw new Error('Firebase todavía está cargando. Esperá unos segundos.');
+    await window.firebaseSignIn(email,password);
+  } catch(e) {
+    console.error('Error de inicio de sesión:',e);
+    error.textContent = e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found'
+      ? 'Correo o contraseña incorrectos'
+      : 'No se pudo iniciar sesión. Revisá la conexión e intentá nuevamente.';
+    error.style.display='block';
   }
 }
-function logout(){
-  sessionStorage.removeItem('aureo_admin_auth');
-  if(unsubscribe) unsubscribe();
-  document.getElementById('loginScreen').style.display='flex';
-  document.getElementById('panel').style.display='none';
+async function logout(){
+  if(unsubscribe) { unsubscribe(); unsubscribe=null; }
+  try { if(window.firebaseSignOut) await window.firebaseSignOut(); } catch(e) { console.error(e); }
 }
 document.addEventListener('keydown', function(e){
   if(e.key === 'Enter' && document.getElementById('loginScreen').style.display !== 'none') login();
@@ -324,11 +332,18 @@ function mostrarToast(msg){
   clearTimeout(t._timer);
   t._timer=setTimeout(()=>t.classList.remove('show'),2500);
 }
-if(sessionStorage.getItem('aureo_admin_auth')==='1'){
-  document.getElementById('loginScreen').style.display='none';
-  document.getElementById('panel').style.display='block';
-  iniciarEscucha();
-}
+window.addEventListener('aureoAuthChanged', (event)=>{
+  const user=event.detail.user;
+  if(user){
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('panel').style.display='block';
+    if(!unsubscribe) iniciarEscucha();
+  } else {
+    if(unsubscribe) { unsubscribe(); unsubscribe=null; }
+    document.getElementById('loginScreen').style.display='flex';
+    document.getElementById('panel').style.display='none';
+  }
+});
 </script>
 </body>
 </html>
