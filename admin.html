@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, getDoc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
@@ -39,7 +39,7 @@
   window.firebaseCollection = collection;
   window.firebaseOnSnapshot = onSnapshot;
   window.firebaseDoc = doc;
-  window.firebaseGetDoc = getDoc;
+  window.firebaseGetDoc = getDocFromServer;
   window.firebaseUpdateDoc = updateDoc;
   window.firebaseQuery = query;
   window.firebaseOrderBy = orderBy;
@@ -221,6 +221,7 @@ async function mostrarPanel(user){
   const diag=document.getElementById('firebaseDiag');
   diag.textContent='Proyecto: aureo-app-3b6f8 | UID conectado: '+user.uid+' | Verificando documento admins...';
   try{
+    await user.getIdToken(true);
     const adminDoc=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'admins',user.uid));
     diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Documento admins: '+(adminDoc.exists()?'ENCONTRADO':'NO ENCONTRADO');
   }catch(err){
