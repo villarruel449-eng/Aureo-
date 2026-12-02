@@ -68,13 +68,37 @@ service cloud.firestore {
         && request.resource.data.estado == 'nuevo'
         && request.resource.data.timestampMs is int;
 
-      // El seguimiento público funciona únicamente con el ID exacto del pedido.
-      allow get: if true;
+      // Los datos completos del pedido nunca son públicos.
+      allow get: if isAdmin() || isRepartidor();
       // Admin ve todos los pedidos. Repartidores solo consultan pedidos activos.
       // La consulta de delivery.html filtra por estos dos estados.
       allow list: if isAdmin() || (isRepartidor()
         && resource.data.estado in ['preparando', 'en_camino']);
       allow update: if isAdmin() || puedeActualizarEntrega();
+      allow delete: if isAdmin();
+    }
+
+    // Seguimiento público: solo estado y coordenadas, nunca datos personales.
+    match /seguimiento_publico/{pedidoId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if exists(/databases/$(database)/documents/pedidos/$(pedidoId))
+        && request.resource.data.keys().hasOnly(['estado', 'clienteLat', 'clienteLng', 'actualizadoMs'])
+        && request.resource.data.estado == 'nuevo'
+        && request.resource.data.actualizadoMs is int
+        && (!('clienteLat' in request.resource.data) || request.resource.data.clienteLat is number)
+        && (!('clienteLng' in request.resource.data) || request.resource.data.clienteLng is number);
+      allow update: if isAdmin()
+        || (isRepartidor()
+          && exists(/databases/$(database)/documents/pedidos/$(pedidoId))
+          && get(/databases/$(database)/documents/pedidos/$(pedidoId)).data.estado in ['preparando', 'en_camino']
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['estado', 'deliveryLat', 'deliveryLng', 'deliveryTs', 'actualizadoMs'])
+          && (!('estado' in request.resource.data) || request.resource.data.estado in ['en_camino', 'entregado'])
+          && (!('deliveryLat' in request.resource.data) || request.resource.data.deliveryLat is number)
+          && (!('deliveryLng' in request.resource.data) || request.resource.data.deliveryLng is number)
+          && (!('deliveryTs' in request.resource.data) || request.resource.data.deliveryTs is int)
+          && (!('actualizadoMs' in request.resource.data) || request.resource.data.actualizadoMs is int));
       allow delete: if isAdmin();
     }
 
