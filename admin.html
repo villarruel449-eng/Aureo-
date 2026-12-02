@@ -136,7 +136,7 @@
   <div class="login-box">
     <div class="login-logo">AURE<span>O</span></div>
     <div class="login-sub">Panel Administrador</div>
-    <input class="login-input" id="loginUser" type="text" type="email" placeholder="Correo administrador" autocomplete="username">
+    <input class="login-input" id="loginUser" type="email" placeholder="Correo administrador" autocomplete="username">
     <input class="login-input" id="loginPass" type="password" placeholder="Contraseña">
     <button class="login-btn" onclick="login()">INGRESAR</button>
     <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
@@ -201,8 +201,7 @@ async function login(){
       });
     }
     if(!window.firebaseSignIn) throw new Error('Firebase Authentication no pudo inicializarse.');
-    const credential = await window.firebaseSignIn(email,password);
-    mostrarPanel(credential.user);
+    await window.firebaseSignIn(email,password);
   }catch(err){
     console.error('Error de inicio de sesión:',err);
     error.textContent=err.code==='auth/invalid-credential'?'Correo o contraseña incorrectos':(err.code==='auth/too-many-requests'?'Demasiados intentos. Esperá y probá nuevamente.':'No se pudo iniciar sesión: '+(err.code||err.message));
@@ -216,7 +215,7 @@ async function logout(){
   catch(err){ console.error('Error al cerrar sesión:',err); }
 }
 
-document.addEventListener('keydown', e=>{ if(e.key==='Enter') login(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('loginScreen').style.display !== 'none') login(); });
 async function mostrarPanel(user){
   if(!user) return;
   document.getElementById('loginScreen').style.display='none';
