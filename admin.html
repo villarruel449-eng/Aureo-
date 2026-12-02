@@ -26,12 +26,15 @@
   const db = getFirestore(app);
   const auth = getAuth(app);
   window.firebaseAuth = auth;
-  // Publicar las funciones de autenticación inmediatamente; no bloquear el inicio
-  // de Firebase esperando la persistencia del navegador.
-  window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
-  setPersistence(auth, browserLocalPersistence).catch(persistenceError => {
+  // Esperar a que Firebase guarde la sesión antes de autenticar.
+  const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(persistenceError => {
     console.warn("No se pudo configurar la persistencia local de Firebase:", persistenceError);
+    throw persistenceError;
   });
+  window.firebaseSignIn = async (email, password) => {
+    await persistenceReady;
+    return signInWithEmailAndPassword(auth, email, password);
+  };
   window.firebaseSignOut = () => signOut(auth);
   onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
