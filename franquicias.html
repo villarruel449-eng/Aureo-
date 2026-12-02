@@ -132,7 +132,7 @@
   <div class="login-box">
     <div class="login-logo">AURE<span>O</span></div>
     <div class="login-sub">Central de Franquicias</div>
-    <input class="login-input" id="loginUser" type="text" type="email" placeholder="Correo administrador" autocomplete="username">
+    <input class="login-input" id="loginUser" type="email" placeholder="Correo administrador" autocomplete="username">
     <input class="login-input" id="loginPass" type="password" placeholder="Contraseña">
     <button class="login-btn" onclick="login()">INGRESAR</button>
     <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
@@ -187,7 +187,13 @@ async function login(){
   const error=document.getElementById('loginError');
   error.style.display='none';
   try{
-    if(!window.firebaseSignIn) throw new Error('Firebase Authentication todavía no está listo.');
+    if(!window.firebaseSignIn){
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error('Firebase no pudo inicializarse. Recargá la página y probá nuevamente.')),12000);
+        window.addEventListener('firebaseReady',()=>{clearTimeout(timeout);resolve();},{once:true});
+      });
+    }
+    if(!window.firebaseSignIn) throw new Error('Firebase Authentication no pudo inicializarse.');
     await window.firebaseSignIn(email,password);
   }catch(err){
     console.error('Error de inicio de sesión:',err);
@@ -201,7 +207,7 @@ async function logout(){
   try{if(window.firebaseSignOut) await window.firebaseSignOut();}
   catch(err){console.error('Error al cerrar sesión:',err);}
 }
-document.addEventListener('keydown', e=>{ if(e.key==='Enter') login(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('loginScreen').style.display !== 'none') login(); });
 window.addEventListener('aureoAuthChanged', e=>{
   const user=e.detail.user;
   document.getElementById('loginScreen').style.display=user?'none':'flex';
@@ -216,6 +222,7 @@ function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 
 function iniciarEscucha(){
+  if(unsubFranq || unsubPed) return;
   if(!window.firebaseReady){ setTimeout(iniciarEscucha, 300); return; }
 
   unsubFranq = window.firebaseOnSnapshot(
