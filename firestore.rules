@@ -6,9 +6,42 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    function isRepartidor() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/repartidores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
+    }
+
+    function puedeActualizarEntrega() {
+      return isRepartidor()
+        && resource.data.estado in ['preparando', 'en_camino']
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['estado', 'salidaMs', 'entregadoMs', 'deliveryLat', 'deliveryLng', 'deliveryTs'])
+        && (
+          (resource.data.estado == 'preparando'
+            && request.resource.data.estado == 'en_camino'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'salidaMs']))
+          ||
+          (resource.data.estado == 'en_camino'
+            && request.resource.data.estado == 'en_camino'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryLat', 'deliveryLng', 'deliveryTs']))
+          ||
+          (resource.data.estado == 'en_camino'
+            && request.resource.data.estado == 'entregado'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'entregadoMs']))
+        );
+    }
+
     // Este documento se crea manualmente desde Firebase Console.
     // Ningún usuario puede darse permisos de administrador desde la app.
     match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Cada repartidor solo puede consultar su propio perfil.
+    // El administrador crea estos documentos manualmente desde Firebase Console.
+    match /repartidores/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, create, update, delete: if false;
     }
@@ -37,8 +70,12 @@ service cloud.firestore {
 
       // El seguimiento público funciona únicamente con el ID exacto del pedido.
       allow get: if true;
-      // Historial y cambios de estado quedan reservados a administradores.
-      allow list, update, delete: if isAdmin();
+      // Admin ve todos los pedidos. Repartidores solo consultan pedidos activos.
+      // La consulta de delivery.html filtra por estos dos estados.
+      allow list: if isAdmin() || (isRepartidor()
+        && resource.data.estado in ['preparando', 'en_camino']);
+      allow update: if isAdmin() || puedeActualizarEntrega();
+      allow delete: if isAdmin();
     }
 
     // Todo lo demás queda cerrado por defecto.
