@@ -11,7 +11,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, onSnapshot, addDoc, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -26,7 +26,12 @@
   const db = getFirestore(app);
   const auth = getAuth(app);
   window.firebaseAuth = auth;
-  window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+  // Mantener la misma sesión local que el panel y el historial.
+  const persistenceReady = setPersistence(auth, browserLocalPersistence);
+  window.firebaseSignIn = async (email, password) => {
+    await persistenceReady;
+    return signInWithEmailAndPassword(auth, email, password);
+  };
   window.firebaseSignOut = () => signOut(auth);
   onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
