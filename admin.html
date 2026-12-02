@@ -293,7 +293,7 @@ function renderTodo(){
         <div class="estado-badge estado-${safeEstado(p.estado)}">${escapeHtml(estadoLabel(safeEstado(p.estado)))}</div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
+        <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
         <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
         <div style="margin:10px 0">
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
@@ -386,7 +386,7 @@ function renderTodo(){
         <div class="estado-badge estado-${safeEstado(p.estado)}">${escapeHtml(estadoLabel(safeEstado(p.estado)))}</div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
+        <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
         <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
         <div style="margin:10px 0">
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
