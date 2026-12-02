@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, setDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
@@ -44,6 +44,7 @@
   window.firebaseDoc = doc;
   window.firebaseGetDoc = getDocFromServer;
   window.firebaseUpdateDoc = updateDoc;
+  window.firebaseSetDoc = setDoc;
   window.firebaseQuery = query;
   window.firebaseOrderBy = orderBy;
   window.firebaseReady = true;
@@ -243,7 +244,9 @@ window.addEventListener('aureoAuthChanged', e=>{
   }
 });
 
-function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
+function escapeHtml(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function safeEstado(value){ return ['nuevo','preparando','en_camino','entregado','cancelado'].includes(value) ? value : 'nuevo'; }
+function formatPrice(n){ return '
 function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 function estadoLabel(e){ return {nuevo:'Nuevo',preparando:'Preparando',en_camino:'En camino',entregado:'Entregado',cancelado:'Cancelado'}[e]||e; }
@@ -285,16 +288,16 @@ function renderTodo(){
       <div class="pedido-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
           <div class="pedido-num">#${p.id.slice(-4).toUpperCase()} · ${p.timestampMs?formatFecha(p.timestampMs):''}</div>
-          <div class="pedido-nombre">${p.nombre||'Sin nombre'}</div>
+          <div class="pedido-nombre">${escapeHtml(p.nombre||'Sin nombre')}</div>
           <div class="pedido-hora">${p.timestampMs?formatHora(p.timestampMs):''}</div>
         </div>
-        <div class="estado-badge estado-${p.estado||'nuevo'}">${estadoLabel(p.estado||'nuevo')}</div>
+        <div class="estado-badge estado-${safeEstado(p.estado)}">${escapeHtml(estadoLabel(safeEstado(p.estado)))}</div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
-        <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
+        <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
+        <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
         <div style="margin:10px 0">
-          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}
+          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
         </div>
         <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
         <div class="estado-btns">
@@ -311,6 +314,107 @@ function renderTodo(){
 async function cambiarEstado(id, estado){
   try{
     await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
+    await window.firebaseSetDoc(window.firebaseDoc(window.firebaseDB,'seguimiento_publico',id), {
+      estado,
+      actualizadoMs: Date.now()
+    }, { merge: true });
+    mostrarToast('Estado actualizado: '+estadoLabel(estado));
+  } catch(err){
+    console.error(err);
+    mostrarToast('⚠ Error al actualizar');
+  }
+}
+
+function filtrar(f, btn){
+  filtroActual=f;
+  document.querySelectorAll('.filtro-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTodo();
+}
+
+function mostrarToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+</script>
+</body>
+  </html>
+  
++(n||0).toLocaleString('es-AR'); }
+function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
+function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
+function estadoLabel(e){ return {nuevo:'Nuevo',preparando:'Preparando',en_camino:'En camino',entregado:'Entregado',cancelado:'Cancelado'}[e]||e; }
+
+function iniciarEscucha(){
+  if(unsubscribe) return;
+  if(!window.firebaseReady){
+    setTimeout(iniciarEscucha, 300);
+    return;
+  }
+  const q = window.firebaseQuery(window.firebaseCollection(window.firebaseDB,'pedidos'));
+  unsubscribe = window.firebaseOnSnapshot(q, (snapshot)=>{
+    pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() })).sort((a,b)=>(Number(b.timestampMs)||0)-(Number(a.timestampMs)||0));
+    renderTodo();
+  }, (error)=>{
+    console.error(error);
+    document.getElementById('pedidosList').innerHTML='<div class="empty">Error al cargar pedidos: '+(error.code||error.message||'error desconocido')+'</div>';
+  });
+}
+
+function actualizarStats(){
+  const hoy=new Date().toDateString();
+  const pedidosHoy=pedidosCache.filter(p=>p.timestampMs && new Date(p.timestampMs).toDateString()===hoy);
+  document.getElementById('statTotal').textContent=pedidosHoy.length;
+  document.getElementById('statFacturacion').textContent=formatPrice(pedidosHoy.reduce((s,p)=>s+(p.total||0),0));
+  document.getElementById('statPendientes').textContent=pedidosHoy.filter(p=>p.estado==='nuevo'||p.estado==='preparando'||p.estado==='en_camino').length;
+  document.getElementById('statEntregados').textContent=pedidosHoy.filter(p=>p.estado==='entregado').length;
+}
+
+function renderTodo(){
+  actualizarStats();
+  const lista=document.getElementById('pedidosList');
+  const filtrados = filtroActual==='todos' ? pedidosCache : pedidosCache.filter(p=>p.estado===filtroActual);
+
+  if(filtrados.length===0){ lista.innerHTML='<div class="empty">No hay pedidos aún</div>'; return; }
+
+  lista.innerHTML=filtrados.map(p=>`
+    <div class="pedido-card">
+      <div class="pedido-header" onclick="this.nextElementSibling.classList.toggle('open')">
+        <div>
+          <div class="pedido-num">#${p.id.slice(-4).toUpperCase()} · ${p.timestampMs?formatFecha(p.timestampMs):''}</div>
+          <div class="pedido-nombre">${escapeHtml(p.nombre||'Sin nombre')}</div>
+          <div class="pedido-hora">${p.timestampMs?formatHora(p.timestampMs):''}</div>
+        </div>
+        <div class="estado-badge estado-${safeEstado(p.estado)}">${escapeHtml(estadoLabel(safeEstado(p.estado)))}</div>
+      </div>
+      <div class="pedido-body">
+        <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
+        <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
+        <div style="margin:10px 0">
+          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
+        </div>
+        <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
+        <div class="estado-btns">
+          <button class="estado-btn btn-nuevo" onclick="cambiarEstado('${p.id}','nuevo')">Nuevo</button>
+          <button class="estado-btn btn-preparando" onclick="cambiarEstado('${p.id}','preparando')">Preparando</button>
+          <button class="estado-btn btn-en_camino" onclick="cambiarEstado('${p.id}','en_camino')">En camino</button>
+          <button class="estado-btn btn-entregado" onclick="cambiarEstado('${p.id}','entregado')">Entregado</button>
+          <button class="estado-btn btn-cancelado" onclick="cambiarEstado('${p.id}','cancelado')">Cancelar</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function cambiarEstado(id, estado){
+  try{
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
+    await window.firebaseSetDoc(window.firebaseDoc(window.firebaseDB,'seguimiento_publico',id), {
+      estado,
+      actualizadoMs: Date.now()
+    }, { merge: true });
     mostrarToast('Estado actualizado: '+estadoLabel(estado));
   } catch(err){
     console.error(err);
