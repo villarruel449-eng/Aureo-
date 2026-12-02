@@ -42,16 +42,17 @@
   <div class="login-box">
     <div class="logo">AURE<span>O</span></div>
     <div class="sub" style="margin-bottom:18px">Panel repartidor</div>
-    <input id="u" type="text" placeholder="Usuario" autocomplete="off">
-    <input id="p" type="password" placeholder="Contraseña">
+    <input id="u" type="email" placeholder="Correo del repartidor" autocomplete="username">
+    <input id="p" type="password" placeholder="Contraseña" autocomplete="current-password">
     <button class="btn btn-go" onclick="entrar()">Ingresar</button>
-    <div class="err" id="err">Usuario o contraseña incorrectos</div>
+    <div class="err" id="err">No se pudo iniciar sesión. Verificá tus datos.</div>
   </div>
 </div>
 
 <header>
   <div class="logo">AURE<span>O</span></div>
   <div class="sub">Repartidor</div>
+  <button id="btnSalir" class="btn btn-map" style="max-width:180px;margin:10px auto 0;display:none" onclick="salirSesion()">Cerrar sesión</button>
 </header>
 <main>
   <div class="gps" id="gps"></div>
@@ -61,7 +62,8 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, updateDoc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const app = initializeApp({
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -72,8 +74,7 @@
     appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
   });
   const db = getFirestore(app);
-
-  const USUARIO = 'aureo', PASSWORD = 'admin2026';
+  const auth = getAuth(app);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = n => '$' + (n || 0).toLocaleString('es-AR');
   const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 2500); };
@@ -81,22 +82,60 @@
   let pedidos = [], watchId = null, activoId = null, ultimoEnvio = 0, wakeLock = null, escuchando = false;
   try { activoId = localStorage.getItem('aureo_entrega_activa'); } catch (e) {}
 
-  window.entrar = () => {
-    if (document.getElementById('u').value.trim() === USUARIO && document.getElementById('p').value.trim() === PASSWORD) {
-      try { sessionStorage.setItem('aureo_admin_auth', '1'); } catch (e) {}
-      mostrar();
-    } else document.getElementById('err').style.display = 'block';
+  window.entrar = async () => {
+    const email = document.getElementById('u').value.trim();
+    const password = document.getElementById('p').value;
+    const error = document.getElementById('err');
+    error.style.display = 'none';
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (e) {
+      console.error('Error de acceso del repartidor:', e);
+      error.textContent = e.code === 'auth/invalid-credential'
+        ? 'Correo o contraseña incorrectos'
+        : 'No se pudo iniciar sesión. Revisá la conexión y tus datos.';
+      error.style.display = 'block';
+    }
   };
+  window.salirSesion = () => signOut(auth);
+  async function validarSesion(user) {
+    if (!user) {
+      document.getElementById('login').style.display = 'flex';
+      document.getElementById('btnSalir').style.display = 'none';
+      if (escuchando && unsubscribePedidos) unsubscribePedidos();
+      escuchando = false;
+      return;
+    }
+    try {
+      const perfil = await getDoc(doc(db, 'repartidores', user.uid));
+      if (!perfil.exists() || perfil.data().activo !== true) {
+        document.getElementById('err').textContent = 'Esta cuenta no tiene permisos de repartidor. Contactá al administrador.';
+        document.getElementById('err').style.display = 'block';
+        await signOut(auth);
+        return;
+      }
+      mostrar();
+    } catch (e) {
+      console.error('No se pudo validar el perfil:', e);
+      document.getElementById('err').textContent = 'No se pudieron verificar tus permisos. Intentá nuevamente.';
+      document.getElementById('err').style.display = 'block';
+      await signOut(auth);
+    }
+  }
   function mostrar() {
     document.getElementById('login').style.display = 'none';
+    document.getElementById('btnSalir').style.display = 'block';
     if (!escuchando) { escuchando = true; escuchar(); }
   }
-  let auth = false;
-  try { auth = sessionStorage.getItem('aureo_admin_auth') === '1'; } catch (e) {}
-  if (auth) mostrar();
+  let unsubscribePedidos = null;
+  onAuthStateChanged(auth, validarSesion);
 
   function escuchar() {
-    onSnapshot(collection(db, 'pedidos'), snap => {
+    const pedidosActivos = query(
+      collection(db, 'pedidos'),
+      where('estado', 'in', ['preparando', 'en_camino'])
+    );
+    unsubscribePedidos = onSnapshot(pedidosActivos, snap => {
       pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
         .filter(p => p.estado === 'preparando' || p.estado === 'en_camino')
         .sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0));
@@ -105,7 +144,7 @@
       if (act && watchId === null) iniciarGPS(act.id);
       if (!act && activoId && watchId !== null) detenerGPS();
       render();
-    }, err => { console.error(err); document.getElementById('lista').innerHTML = '<div class="empty">Error de conexión</div>'; });
+    }, err => { console.error(err); document.getElementById('lista').textContent = 'Error de conexión: ' + (err.code || 'intentá nuevamente'); });
   }
 
   function render() {
