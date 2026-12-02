@@ -62,7 +62,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, updateDoc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, updateDoc, setDoc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const app = initializeApp({
@@ -172,6 +172,7 @@
     if (!('geolocation' in navigator)) { toast('Este celular no tiene GPS'); return; }
     try {
       await updateDoc(doc(db, 'pedidos', id), { estado: 'en_camino', salidaMs: Date.now() });
+      await setDoc(doc(db, 'seguimiento_publico', id), { estado: 'en_camino', actualizadoMs: Date.now() }, { merge: true });
       iniciarGPS(id);
       toast('Entrega iniciada: el cliente te ve en el mapa');
     } catch (e) { console.error(e); toast('⚠ No se pudo iniciar'); }
@@ -180,6 +181,7 @@
   window.entregar = async id => {
     try {
       await updateDoc(doc(db, 'pedidos', id), { estado: 'entregado', entregadoMs: Date.now() });
+      await setDoc(doc(db, 'seguimiento_publico', id), { estado: 'entregado', actualizadoMs: Date.now() }, { merge: true });
       if (id === activoId) detenerGPS();
       toast('✦ Pedido entregado');
     } catch (e) { console.error(e); toast('⚠ No se pudo actualizar'); }
@@ -195,11 +197,12 @@
       document.getElementById('gps').innerHTML = '<b>● GPS activo</b> — compartiendo tu ubicación con el cliente';
       if (ahora - ultimoEnvio < 4000) return; // máx 1 envío cada 4 s
       ultimoEnvio = ahora;
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
       updateDoc(doc(db, 'pedidos', id), {
-        deliveryLat: pos.coords.latitude,
-        deliveryLng: pos.coords.longitude,
-        deliveryTs: ahora
-      }).catch(e => console.error(e));
+        deliveryLat: lat, deliveryLng: lng, deliveryTs: ahora
+      }).then(() => setDoc(doc(db, 'seguimiento_publico', id), {
+        deliveryLat: lat, deliveryLng: lng, deliveryTs: ahora, actualizadoMs: ahora
+      }, { merge: true })).catch(e => console.error(e));
     }, err => {
       document.getElementById('gps').textContent = '⚠ Activá el permiso de ubicación (GPS) para este sitio';
       console.error(err);
