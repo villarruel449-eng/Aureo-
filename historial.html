@@ -26,12 +26,13 @@
   const db = getFirestore(app);
   const auth = getAuth(app);
   window.firebaseAuth = auth;
-  try {
-    await setPersistence(auth, browserLocalPersistence);
-  } catch (persistenceError) {
-    console.error("No se pudo configurar la persistencia local de Firebase:", persistenceError);
-  }
-  window.firebaseSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+  // Usar la misma persistencia local que el panel administrador y esperar
+  // a que esté lista antes de iniciar sesión.
+  const persistenceReady = setPersistence(auth, browserLocalPersistence);
+  window.firebaseSignIn = async (email, password) => {
+    await persistenceReady;
+    return signInWithEmailAndPassword(auth, email, password);
+  };
   window.firebaseSignOut = () => signOut(auth);
   onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
 
