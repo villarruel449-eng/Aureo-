@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -295,6 +295,14 @@
         timestampMs: Date.now(),
         ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
       });
+
+      // Documento público mínimo: nunca contiene nombre, dirección, productos ni total.
+      const datosSeguimiento = {
+        estado: 'nuevo',
+        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {}),
+        actualizadoMs: Date.now()
+      };
+      await setDoc(doc(db, 'seguimiento_publico', ref.id), datosSeguimiento);
 
       const linkSeguir = new URL('seguimiento.html?id='+ref.id, location.href).href;
       try{ localStorage.setItem('aureo_ultimo_pedido', linkSeguir); }catch(e){}
