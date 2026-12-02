@@ -55,20 +55,31 @@ else{
  function update(p){
   const e=ESTADOS[p.estado]||ESTADOS.nuevo;document.getElementById('eT').textContent=e.t;document.getElementById('eD').textContent=e.d;
   const names=['Recibido','Preparando','En camino','Entregado'];document.getElementById('steps').innerHTML=e.n<0?'':names.map((n,i)=>`<div class="step ${i<=e.n?'done':''} ${i===e.n?'now':''}"><div class="dot"></div>${n}</div>`).join('');
-  document.getElementById('detalle').innerHTML=`<div class="row"><span>Cliente</span><span>${esc(p.nombre)}</span></div><div class="row"><span>Dirección</span><span>${esc(p.direccion)}</span></div>`+Object.entries(p.items||{}).map(([k,v])=>`<div class="row"><span>${esc(v)}x</span><span>${esc(k)}</span></div>`).join('')+`<div class="total"><span>Total</span><span>${fmt(p.total)}</span></div>`;
+  document.getElementById('detalle').innerHTML='<div class="row"><span>Seguimiento</span><span>Los datos personales del pedido permanecen privados.</span></div>';
   const map=document.getElementById('map'),link=document.getElementById('mapLink'),valid=Number.isFinite(p.deliveryLat)&&Number.isFinite(p.deliveryLng),active=p.estado==='en_camino'&&valid;
   if(!active){map.style.display='none';link.style.display='none';document.getElementById('eta').textContent=p.estado==='en_camino'?'Esperando señal GPS del repartidor…':'';lastMapKey='';return;}
   map.style.display='block';link.style.display='block';
   const origin=p.deliveryLat+','+p.deliveryLng;
-  const dest=Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng)?p.clienteLat+','+p.clienteLng:(p.direccion||'Buenos Aires, Argentina')+', Argentina';
-  const route='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(dest)+'&travelmode=driving';
-  link.href=route;
-  const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000),dest].join('|');
-  if(key!==lastMapKey){const q='https://maps.google.com/maps?saddr='+encodeURIComponent(origin)+'&daddr='+encodeURIComponent(dest)+'&output=embed';map.innerHTML='<iframe title="Ubicación y ruta del pedido en Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="'+q+'"></iframe>';lastMapKey=key;}
-  if(Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng)){const km=distance({lat:p.deliveryLat,lng:p.deliveryLng},{lat:p.clienteLat,lng:p.clienteLng});const mins=Math.max(1,Math.round(km/22*60));document.getElementById('eta').innerHTML=km<.08?'<b>¡Está llegando!</b>':`Distancia aproximada: <b>${km.toFixed(1)} km</b> · ${mins} min estimados`;}
-  else document.getElementById('eta').textContent='Seguí al repartidor en el mapa. La estimación depende de la ubicación disponible.';
+  const tieneDestino=Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng);
+  const dest=tieneDestino?p.clienteLat+','+p.clienteLng:null;
+  if(tieneDestino){
+    const route='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(dest)+'&travelmode=driving';
+    link.href=route;
+  } else {
+    link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(origin);
+  }
+  const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000),dest||'sin-destino'].join('|');
+  if(key!==lastMapKey){
+    const q=tieneDestino
+      ? 'https://maps.google.com/maps?saddr='+encodeURIComponent(origin)+'&daddr='+encodeURIComponent(dest)+'&output=embed'
+      : 'https://maps.google.com/maps?q='+encodeURIComponent(origin)+'&output=embed';
+    map.innerHTML='<iframe title="Ubicación del repartidor en Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="'+q+'"></iframe>';
+    lastMapKey=key;
+  }
+  if(tieneDestino){const km=distance({lat:p.deliveryLat,lng:p.deliveryLng},{lat:p.clienteLat,lng:p.clienteLng});const mins=Math.max(1,Math.round(km/22*60));document.getElementById('eta').innerHTML=km<.08?'<b>¡Está llegando!</b>':`Distancia aproximada: <b>${km.toFixed(1)} km</b> · ${mins} min estimados`;}
+  else document.getElementById('eta').textContent='Ubicación del repartidor actualizada. Para calcular la llegada, el cliente debe compartir su ubicación.';
  }
- onSnapshot(doc(db,'pedidos',id),snap=>{if(!snap.exists()){root.innerHTML='<div class="msg">No encontramos este pedido.</div>';built=false;return;}if(!built)build();update(snap.data());},err=>{console.error(err);root.innerHTML='<div class="msg">No pudimos conectar. Revisá tu internet y recargá.</div>';built=false;});
+ onSnapshot(doc(db,'seguimiento_publico',id),snap=>{if(!snap.exists()){root.innerHTML='<div class="msg">Todavía no está disponible el seguimiento de este pedido.</div>';built=false;return;}if(!built)build();update(snap.data());},err=>{console.error(err);root.innerHTML='<div class="msg">No pudimos conectar. Revisá tu internet y recargá.</div>';built=false;});
 }
 </script>
 </body>
