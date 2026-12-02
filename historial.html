@@ -205,11 +205,14 @@ async function login(){
   const error=document.getElementById('loginError');
   error.style.display='none';
   try {
-    if(!window.firebaseSignIn) throw new Error('Firebase todavía está cargando. Esperá unos segundos.');
-    const credential = await window.firebaseSignIn(email,password);
-    document.getElementById('loginScreen').style.display='none';
-    document.getElementById('panel').style.display='block';
-    if(!unsubscribe) iniciarEscucha();
+    if(!window.firebaseSignIn){
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error('Firebase no pudo inicializarse. Recargá la página y probá nuevamente.')),12000);
+        window.addEventListener('firebaseReady',()=>{clearTimeout(timeout);resolve();},{once:true});
+      });
+    }
+    if(!window.firebaseSignIn) throw new Error('Firebase Authentication no pudo inicializarse.');
+    await window.firebaseSignIn(email,password);
   } catch(e) {
     console.error('Error de inicio de sesión:',e);
     error.textContent = e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found'
@@ -224,6 +227,15 @@ async function logout(){
 }
 document.addEventListener('keydown', function(e){
   if(e.key === 'Enter' && document.getElementById('loginScreen').style.display !== 'none') login();
+});
+window.addEventListener('aureoAuthChanged', e=>{
+  const user=e.detail.user;
+  document.getElementById('loginScreen').style.display=user?'none':'flex';
+  document.getElementById('panel').style.display=user?'block':'none';
+  if(user) iniciarEscucha();
+  else {
+    if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+  }
 });
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
