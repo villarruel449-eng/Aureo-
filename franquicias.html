@@ -33,7 +33,13 @@
     return signInWithEmailAndPassword(auth, email, password);
   };
   window.firebaseSignOut = () => signOut(auth);
-  onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
+  // Esperar a que Firebase restaure la sesión local antes de avisar a la página.
+  persistenceReady.then(() => {
+    onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
+  }).catch(error => {
+    console.error("No se pudo restaurar la sesión de Aureo:", error);
+    window.dispatchEvent(new CustomEvent("aureoAuthError", { detail: { code: error.code || "auth/persistence-error" } }));
+  });
 
   window.firebaseDB = db;
   window.firebaseCollection = collection;
