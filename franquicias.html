@@ -218,7 +218,9 @@ window.addEventListener('aureoAuthChanged', e=>{
     if(unsubPed){unsubPed();unsubPed=null;}
   }
 });
-function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
+function escapeHtml(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function safeEstadoF(value){ return ['activa','pausada'].includes(value) ? value : 'pausada'; }
+function formatPrice(n){ return '
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 
 function iniciarEscucha(){
@@ -262,10 +264,10 @@ function renderTodo(){
     <div class="franquicia-card">
       <div class="franquicia-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
-          <div class="franquicia-nombre">${f.nombre}</div>
-          <div class="franquicia-zona">📍 ${f.zona}</div>
+          <div class="franquicia-nombre">${escapeHtml(f.nombre)}</div>
+          <div class="franquicia-zona">📍 ${escapeHtml(f.zona)}</div>
         </div>
-        <div class="estado-pill ${f.estado}">${f.estado.toUpperCase()}</div>
+        <div class="estado-pill ${safeEstadoF(f.estado)}">${safeEstadoF(f.estado).toUpperCase()}</div>
       </div>
       <div class="franquicia-body">
         <div class="mini-stats">
@@ -274,8 +276,153 @@ function renderTodo(){
           <div class="mini-stat"><div class="mini-val">${formatPrice(facturacion)}</div><div class="mini-label">Facturado</div></div>
         </div>
         <div style="margin-bottom:12px">
-          <div class="info-row"><span>Encargado</span><span>${f.encargado}</span></div>
-          <div class="info-row"><span>Teléfono</span><span>${f.telefono}</span></div>
+          <div class="info-row"><span>Encargado</span><span>${escapeHtml(f.encargado)}</span></div>
+          <div class="info-row"><span>Teléfono</span><span>${escapeHtml(f.telefono)}</span></div>
+          <div class="info-row"><span>Alta</span><span>${f.creado?formatFecha(f.creado):''}</span></div>
+        </div>
+        <div class="acciones">
+          ${f.estado==='activa'
+            ?`<button class="accion-btn btn-pausar" onclick="cambiarEstadoF('${f.id}','pausada')">Pausar</button>`
+            :`<button class="accion-btn btn-activar" onclick="cambiarEstadoF('${f.id}','activa')">Activar</button>`
+          }
+          <button class="accion-btn btn-editar" onclick="editarFranquicia(${i})">Editar</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function cambiarEstadoF(id, estado){
+  try{
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'franquicias',id), { estado });
+    mostrarToast('Estado actualizado: '+estado);
+  } catch(err){ console.error(err); mostrarToast('⚠ Error al actualizar'); }
+}
+
+let editIndex=null;
+function editarFranquicia(i){
+  const f=franquiciasCache[i];
+  document.getElementById('fNombre').value=f.nombre;
+  document.getElementById('fZona').value=f.zona;
+  document.getElementById('fEncargado').value=f.encargado;
+  document.getElementById('fTelefono').value=f.telefono;
+  editIndex=i;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function abrirModal(){
+  ['fNombre','fZona','fEncargado','fTelefono'].forEach(id=>document.getElementById(id).value='');
+  editIndex=null;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function cerrarModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+
+async function guardarFranquicia(){
+  const boton=document.getElementById('btnGuardarFranquicia');
+  if(boton.disabled) return;
+  const nombre=document.getElementById('fNombre').value.trim();
+  const zona=document.getElementById('fZona').value.trim();
+  const encargado=document.getElementById('fEncargado').value.trim();
+  const telefono=document.getElementById('fTelefono').value.trim();
+  if(!nombre||!zona||!encargado){ mostrarToast('Completá todos los campos'); return; }
+
+  boton.disabled=true;
+  boton.textContent='GUARDANDO...';
+  try{
+    if(!window.firebaseReady || !window.firebaseDB || !window.firebaseAddDoc || !window.firebaseUpdateDoc){
+      throw new Error('Firebase todavía no está listo. Revisá la conexión e intentá nuevamente.');
+    }
+    if(editIndex!==null){
+      const f=franquiciasCache[editIndex];
+      await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'franquicias',f.id),{ nombre, zona, encargado, telefono });
+      mostrarToast('Franquicia actualizada');
+    } else {
+      await window.firebaseAddDoc(window.firebaseCollection(window.firebaseDB,'franquicias'),{
+        nombre, zona, encargado, telefono, estado:'activa', creado: Date.now()
+      });
+      mostrarToast('✦ Franquicia agregada');
+    }
+    cerrarModal();
+  } catch(err){
+    console.error('Error guardando franquicia:',err);
+    mostrarToast('⚠ '+(err.code || err.message || 'Error al guardar'));
+  } finally {
+    boton.disabled=false;
+    boton.textContent='GUARDAR';
+  }
+}
+
+document.getElementById('btnGuardarFranquicia').addEventListener('click', guardarFranquicia);
+
+function mostrarToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+</script>
+</body>
+  </html>
+
+  
++(n||0).toLocaleString('es-AR'); }
+function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
+
+function iniciarEscucha(){
+  if(unsubFranq || unsubPed) return;
+  if(!window.firebaseReady){ setTimeout(iniciarEscucha, 300); return; }
+
+  unsubFranq = window.firebaseOnSnapshot(
+    window.firebaseCollection(window.firebaseDB,'franquicias'),
+    (snapshot)=>{
+      franquiciasCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
+      renderTodo();
+    }
+  );
+
+  const qPed = window.firebaseQuery(
+    window.firebaseCollection(window.firebaseDB,'pedidos'),
+    window.firebaseOrderBy('timestampMs','desc')
+  );
+  unsubPed = window.firebaseOnSnapshot(qPed, (snapshot)=>{
+    pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
+    renderTodo();
+  });
+}
+
+function renderTodo(){
+  const activas=franquiciasCache.filter(f=>f.estado==='activa').length;
+  document.getElementById('gTotalFranq').textContent=franquiciasCache.length;
+  document.getElementById('gActivas').textContent=activas;
+  document.getElementById('gPedidos').textContent=pedidosCache.length;
+  document.getElementById('gFacturacion').textContent=formatPrice(pedidosCache.reduce((s,p)=>s+(p.total||0),0));
+
+  const lista=document.getElementById('franquiciasList');
+  if(franquiciasCache.length===0){ lista.innerHTML='<div class="empty">No hay franquicias aún</div>'; return; }
+
+  lista.innerHTML=franquiciasCache.map((f,i)=>{
+    const hoy=new Date().toDateString();
+    const pedidosHoy=pedidosCache.filter(p=>p.timestampMs && new Date(p.timestampMs).toDateString()===hoy);
+    const facturacion=pedidosCache.reduce((s,p)=>s+(p.total||0),0);
+
+    return `
+    <div class="franquicia-card">
+      <div class="franquicia-header" onclick="this.nextElementSibling.classList.toggle('open')">
+        <div>
+          <div class="franquicia-nombre">${escapeHtml(f.nombre)}</div>
+          <div class="franquicia-zona">📍 ${escapeHtml(f.zona)}</div>
+        </div>
+        <div class="estado-pill ${safeEstadoF(f.estado)}">${safeEstadoF(f.estado).toUpperCase()}</div>
+      </div>
+      <div class="franquicia-body">
+        <div class="mini-stats">
+          <div class="mini-stat"><div class="mini-val">${pedidosHoy.length}</div><div class="mini-label">Hoy</div></div>
+          <div class="mini-stat"><div class="mini-val">${pedidosCache.length}</div><div class="mini-label">Red total</div></div>
+          <div class="mini-stat"><div class="mini-val">${formatPrice(facturacion)}</div><div class="mini-label">Facturado</div></div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div class="info-row"><span>Encargado</span><span>${escapeHtml(f.encargado)}</span></div>
+          <div class="info-row"><span>Teléfono</span><span>${escapeHtml(f.telefono)}</span></div>
           <div class="info-row"><span>Alta</span><span>${f.creado?formatFecha(f.creado):''}</span></div>
         </div>
         <div class="acciones">
