@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, setDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
@@ -44,6 +44,7 @@
   window.firebaseDoc = doc;
   window.firebaseGetDoc = getDocFromServer;
   window.firebaseUpdateDoc = updateDoc;
+  window.firebaseSetDoc = setDoc;
   window.firebaseQuery = query;
   window.firebaseOrderBy = orderBy;
   window.firebaseReady = true;
@@ -313,6 +314,10 @@ function renderTodo(){
 async function cambiarEstado(id, estado){
   try{
     await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
+    await window.firebaseSetDoc(window.firebaseDoc(window.firebaseDB,'seguimiento_publico',id), {
+      estado,
+      actualizadoMs: Date.now()
+    }, { merge: true });
     mostrarToast('Estado actualizado: '+estadoLabel(estado));
   } catch(err){
     console.error(err);
@@ -406,6 +411,10 @@ function renderTodo(){
 async function cambiarEstado(id, estado){
   try{
     await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
+    await window.firebaseSetDoc(window.firebaseDoc(window.firebaseDB,'seguimiento_publico',id), {
+      estado,
+      actualizadoMs: Date.now()
+    }, { merge: true });
     mostrarToast('Estado actualizado: '+estadoLabel(estado));
   } catch(err){
     console.error(err);
