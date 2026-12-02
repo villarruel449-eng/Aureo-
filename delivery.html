@@ -102,7 +102,8 @@
     if (!user) {
       document.getElementById('login').style.display = 'flex';
       document.getElementById('btnSalir').style.display = 'none';
-      if (escuchando && unsubscribePedidos) unsubscribePedidos();
+      if (unsubscribePedidos) { unsubscribePedidos(); unsubscribePedidos = null; }
+      if (watchId !== null) detenerGPS();
       escuchando = false;
       return;
     }
