@@ -304,9 +304,27 @@ function renderTodo(){
           <button class="estado-btn btn-en_camino" onclick="cambiarEstado('${p.id}','en_camino')">En camino</button>
           <button class="estado-btn btn-entregado" onclick="cambiarEstado('${p.id}','entregado')">Entregado</button>
           <button class="estado-btn btn-cancelado" onclick="cambiarEstado('${p.id}','cancelado')">Cancelar</button>
+          <button class="estado-btn" style="background:rgba(212,175,55,.12);color:var(--gold);border:1px solid var(--border)" onclick="asignarRepartidor('${p.id}')">${p.repartidorUid?'Cambiar repartidor':'Asignar repartidor'}</button>
         </div>
       </div>
     </div>`).join('');
+}
+
+async function asignarRepartidor(id){
+  const actual=pedidosCache.find(p=>p.id===id);
+  const uid=prompt('Ingresá el UID de Firebase Authentication del repartidor autorizado:',actual?.repartidorUid||'');
+  if(uid===null) return;
+  const limpio=uid.trim();
+  if(!limpio){ mostrarToast('Ingresá un UID válido'); return; }
+  try{
+    const repartidor=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'repartidores',limpio));
+    if(!repartidor.exists() || repartidor.data().activo!==true){
+      mostrarToast('Ese UID no está habilitado como repartidor');
+      return;
+    }
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id),{repartidorUid:limpio});
+    mostrarToast('Repartidor asignado correctamente');
+  }catch(err){console.error(err);mostrarToast('No se pudo asignar: '+(err.code||err.message));}
 }
 
 async function cambiarEstado(id, estado){
