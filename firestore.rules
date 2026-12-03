@@ -11,6 +11,34 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
     }
 
+    function validItemsAndTotal() {
+      let items = request.resource.data.items;
+      return items is map
+        && items.keys().hasOnly([
+          'Burger', 'Pizza', 'Donuts', 'Papas Fritas',
+          'Coca Cola', 'Fanta', 'Lima Limón', 'Café'
+        ])
+        && items.keys().size() > 0
+        && (!('Burger' in items) || (items.Burger is int && items.Burger > 0 && items.Burger <= 20))
+        && (!('Pizza' in items) || (items.Pizza is int && items.Pizza > 0 && items.Pizza <= 20))
+        && (!('Donuts' in items) || (items.Donuts is int && items.Donuts > 0 && items.Donuts <= 20))
+        && (!('Papas Fritas' in items) || (items['Papas Fritas'] is int && items['Papas Fritas'] > 0 && items['Papas Fritas'] <= 20))
+        && (!('Coca Cola' in items) || (items['Coca Cola'] is int && items['Coca Cola'] > 0 && items['Coca Cola'] <= 20))
+        && (!('Fanta' in items) || (items.Fanta is int && items.Fanta > 0 && items.Fanta <= 20))
+        && (!('Lima Limón' in items) || (items['Lima Limón'] is int && items['Lima Limón'] > 0 && items['Lima Limón'] <= 20))
+        && (!('Café' in items) || (items['Café'] is int && items['Café'] > 0 && items['Café'] <= 20))
+        && request.resource.data.total == (
+          (('Burger' in items) ? items.Burger * 15000 : 0)
+          + (('Pizza' in items) ? items.Pizza * 10000 : 0)
+          + (('Donuts' in items) ? items.Donuts * 8000 : 0)
+          + (('Papas Fritas' in items) ? items['Papas Fritas'] * 5000 : 0)
+          + (('Coca Cola' in items) ? items['Coca Cola'] * 4000 : 0)
+          + (('Fanta' in items) ? items.Fanta * 4000 : 0)
+          + (('Lima Limón' in items) ? items['Lima Limón'] * 4000 : 0)
+          + (('Café' in items) ? items['Café'] * 5000 : 0)
+        );
+    }
+
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -40,8 +68,8 @@ service cloud.firestore {
         && request.resource.data.direccion is string
         && request.resource.data.direccion.size() > 0
         && request.resource.data.direccion.size() <= 300
-        && request.resource.data.items is map
-        && request.resource.data.total is number
+        && validItemsAndTotal()
+        && request.resource.data.total is int
         && request.resource.data.total > 0
         && request.resource.data.estado == 'nuevo'
         && request.resource.data.timestampMs is int
