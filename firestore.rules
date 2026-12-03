@@ -5,10 +5,20 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function isDriver() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/repartidores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
+    }
 
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, create, update, delete: if false;
+    }
+
+    match /repartidores/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
     }
 
     match /franquicias/{franquiciaId} {
@@ -16,7 +26,6 @@ service cloud.firestore {
     }
 
     match /pedidos/{pedidoId} {
-      // Los pedidos contienen datos privados y no son legibles públicamente.
       allow create: if request.resource.data.keys().hasAll([
           'nombre', 'direccion', 'items', 'total', 'estado',
           'timestamp', 'timestampMs', 'trackingToken'
@@ -41,17 +50,23 @@ service cloud.firestore {
         && (!('clienteLat' in request.resource.data) || request.resource.data.clienteLat is number)
         && (!('clienteLng' in request.resource.data) || request.resource.data.clienteLng is number);
 
-      allow get, list, update, delete: if isAdmin();
+      // El cliente no puede leer pedidos privados. El repartidor solo ve los asignados.
+      allow get: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
+      allow list: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (isDriver()
+          && resource.data.repartidorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'estado', 'salidaMs', 'entregadoMs', 'deliveryLat', 'deliveryLng', 'deliveryTs'
+          ])
+          && request.resource.data.estado in ['preparando', 'en_camino', 'entregado']);
+      allow delete: if isAdmin();
     }
 
-    // El token aleatorio de 256 bits funciona como credencial de solo lectura.
-    // Este documento nunca contiene nombre, domicilio, productos ni importe.
     match /seguimientos/{token} {
       allow get: if true;
       allow list: if false;
 
-      // La creación debe ocurrir en el mismo batch que el pedido privado
-      // y ambos documentos deben contener el mismo token.
       allow create: if request.resource.data.keys().hasAll([
           'pedidoId', 'estado', 'timestampMs'
         ])
@@ -66,9 +81,11 @@ service cloud.firestore {
         && (!('clienteLng' in request.resource.data) || request.resource.data.clienteLng is number);
 
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'estado', 'deliveryLat', 'deliveryLng', 'deliveryTs', 'actualizadoMs'
-        ]);
+        || (isDriver()
+          && get(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId)).data.repartidorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'estado', 'deliveryLat', 'deliveryLng', 'deliveryTs', 'actualizadoMs'
+          ]));
       allow delete: if isAdmin();
     }
 
