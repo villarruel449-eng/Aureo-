@@ -311,7 +311,20 @@ function renderTodo(){
 
 async function cambiarEstado(id, estado){
   try{
+    const pedido = pedidosCache.find(p => p.id === id);
     await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
+    if(pedido && pedido.trackingToken){
+      try{
+        await window.firebaseUpdateDoc(
+          window.firebaseDoc(window.firebaseDB,'seguimientos',pedido.trackingToken),
+          { estado, actualizadoMs: Date.now() }
+        );
+      }catch(syncError){
+        console.error('El pedido cambió, pero no se pudo sincronizar el seguimiento:',syncError);
+        mostrarToast('Pedido actualizado; seguimiento pendiente de sincronizar');
+        return;
+      }
+    }
     mostrarToast('Estado actualizado: '+estadoLabel(estado));
   } catch(err){
     console.error(err);
