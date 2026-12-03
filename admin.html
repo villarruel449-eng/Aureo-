@@ -162,7 +162,6 @@
 
   <main>
     <div class="conexion-pill"><span class="conexion-dot"></span> Conectado en tiempo real</div>
-    <div id="firebaseDiag" style="font-size:10px;color:#b8a978;text-align:center;word-break:break-all;margin:-8px 0 14px">Verificando administrador...</div>
 
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Pedidos hoy</div></div>
@@ -226,15 +225,10 @@ async function mostrarPanel(user){
   if(!user) return;
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('panel').style.display='block';
-  const diag=document.getElementById('firebaseDiag');
-  diag.textContent='Proyecto: aureo-app-3b6f8 | UID conectado: '+user.uid+' | Verificando documento admins...';
   try{
     await user.getIdToken(true);
-    const adminDoc=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'admins',user.uid));
-    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Documento admins: '+(adminDoc.exists()?'ENCONTRADO':'NO ENCONTRADO');
   }catch(err){
-    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
-    console.error('Diagnóstico admins:',err);
+    console.error('No se pudo actualizar la sesión del administrador:',err);
   }
   iniciarEscucha();
 }
