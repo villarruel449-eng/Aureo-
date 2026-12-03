@@ -109,15 +109,33 @@ test("customer cannot create invalid totals, coordinates, quantities, products o
   const badTotalToken = "0".repeat(64);
   await assertRejectedOrderBatch(db, order({ total: 1, trackingToken: badTotalToken }), badTotalToken);
 
+  const excessiveTotalToken = "2".repeat(64);
+  await assertRejectedOrderBatch(db, order({ total: 30001, trackingToken: excessiveTotalToken }), excessiveTotalToken);
+
   const badLocationToken = "d".repeat(64);
   await assertRejectedOrderBatch(db, order({
     clienteLat: 999, clienteLng: 20, trackingToken: badLocationToken
   }), badLocationToken);
 
+  const badLongitudeToken = "3".repeat(64);
+  await assertRejectedOrderBatch(db, order({
+    clienteLat: -34.6, clienteLng: 999, trackingToken: badLongitudeToken
+  }), badLongitudeToken);
+
   const fractionalToken = "f".repeat(64);
   await assertRejectedOrderBatch(db, order({
     items: { Burger: 1.5 }, total: 22500, trackingToken: fractionalToken
   }), fractionalToken);
+
+  const excessiveQuantityToken = "4".repeat(64);
+  await assertRejectedOrderBatch(db, order({
+    items: { Burger: 21 }, total: 315000, trackingToken: excessiveQuantityToken
+  }), excessiveQuantityToken);
+
+  const emptyCartToken = "5".repeat(64);
+  await assertRejectedOrderBatch(db, order({
+    items: {}, total: 0, trackingToken: emptyCartToken
+  }), emptyCartToken);
 
   const unknownProductToken = "1".repeat(64);
   await assertRejectedOrderBatch(db, order({
