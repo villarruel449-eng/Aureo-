@@ -34,6 +34,18 @@ const order = (overrides = {}) => ({
   ...overrides
 });
 
+async function assertRejectedOrderBatch(db, data, trackingToken) {
+  const pedidoRef = doc(collection(db, "pedidos"));
+  const batch = writeBatch(db);
+  batch.set(pedidoRef, data);
+  batch.set(doc(db, "seguimientos", trackingToken), {
+    pedidoId: pedidoRef.id,
+    estado: "nuevo",
+    timestampMs: data.timestampMs
+  });
+  await assertFails(batch.commit());
+}
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId,
@@ -92,22 +104,29 @@ test("customer can atomically create a valid private order and matching tracking
   await assertFails(getDoc(pedidoRef));
 });
 
-test("customer cannot create orders with incorrect totals or out-of-range coordinates", async () => {
+test("customer cannot create invalid totals, coordinates, quantities, products or orphan orders", async () => {
   const db = env.unauthenticatedContext().firestore();
-  await assertFails(setDoc(doc(db, "pedidos/bad-total"), order({ total: 1 })));
-  await assertFails(setDoc(doc(db, "pedidos/bad-lat"), order({
-    clienteLat: 999, clienteLng: 20, trackingToken: "d".repeat(64)
-  })));
+  const badTotalToken = "0".repeat(64);
+  await assertRejectedOrderBatch(db, order({ total: 1, trackingToken: badTotalToken }), badTotalToken);
+
+  const badLocationToken = "d".repeat(64);
+  await assertRejectedOrderBatch(db, order({
+    clienteLat: 999, clienteLng: 20, trackingToken: badLocationToken
+  }), badLocationToken);
+
+  const fractionalToken = "f".repeat(64);
+  await assertRejectedOrderBatch(db, order({
+    items: { Burger: 1.5 }, total: 22500, trackingToken: fractionalToken
+  }), fractionalToken);
+
+  const unknownProductToken = "1".repeat(64);
+  await assertRejectedOrderBatch(db, order({
+    items: { ProductoDesconocido: 1 }, total: 15000, trackingToken: unknownProductToken
+  }), unknownProductToken);
+
   await assertFails(setDoc(doc(db, "pedidos/orphan"), order({
     trackingToken: "e".repeat(64)
   })));
-  await assertFails(setDoc(doc(db, "pedidos/fractional"), order({
-    items: { Burger: 1.5 }, total: 22500, trackingToken: "f".repeat(64)
-  })));
-  await assertFails(setDoc(doc(db, "pedidos/unknown-product"), order({
-    items: { ProductoDesconocido: 1 }, total: 1, trackingToken: "1".repeat(64)
-  })));
-
 });
 
 test("admin can list orders and access admin-only documents", async () => {
