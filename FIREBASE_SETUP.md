@@ -35,6 +35,8 @@ La tienda genera un token aleatorio de 256 bits y crea en un mismo batch:
 
 El enlace contiene el token secreto. El seguimiento no muestra nombre, dirección escrita, productos ni importe. No compartas el enlace públicamente: funciona como una credencial de acceso al estado y ubicación del envío.
 
+Las reglas también validan los productos, las cantidades máximas y el total usando los precios actuales de la tienda. Si se modifica un precio o se agrega un producto, actualizá en conjunto el catálogo de `index.html` y la función `validItemsAndTotal()` de `firestore.rules`.
+
 ## 4. Publicación coordinada de reglas
 
 El archivo `firestore.rules` de esta rama cierra la lectura pública de pedidos, limita el listado de pedidos al administrador y al repartidor autenticado con consulta por UID, y permite leer un documento de seguimiento por token.
