@@ -34,6 +34,7 @@
   .login-box input { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:4px; color:var(--text); padding:14px; margin-top:12px; font-size:14px; outline:none; }
   .login-box .btn { margin-top:14px; }
   .err { color:var(--red); font-size:11px; margin-top:8px; display:none; }
+  .btn-logout { background:transparent; border:1px solid var(--border); color:var(--gold); padding:7px 12px; border-radius:5px; font-size:10px; letter-spacing:1px; cursor:pointer; }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--surface); border:1px solid var(--gold); padding:10px 20px; border-radius:30px; font-size:12px; display:none; z-index:200; }
 </style>
 </head>
@@ -49,9 +50,9 @@
   </div>
 </div>
 
-<header>
-  <div class="logo">AURE<span>O</span></div>
-  <div class="sub">Repartidor</div>
+<header style="display:flex;align-items:center;justify-content:space-between">
+  <div><div class="logo">AURE<span>O</span></div><div class="sub">Repartidor</div></div>
+  <button class="btn-logout" onclick="cerrarSesion()">Salir</button>
 </header>
 <main>
   <div class="gps" id="gps"></div>
@@ -70,6 +71,7 @@ const fmt=n=>'$'+(Number(n)||0).toLocaleString('es-AR');
 const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600);};
 let pedidos=[],watchId=null,activoId=null,ultimoEnvio=0,wakeLock=null,unsubscribe=null;
 try{activoId=localStorage.getItem('aureo_entrega_activa_v2');}catch(e){}
+window.cerrarSesion=async()=>{if(unsubscribe){unsubscribe();unsubscribe=null;}detenerGPS();await signOut(auth);};
 window.entrar=async()=>{
  const email=document.getElementById('u').value.trim(),password=document.getElementById('p').value,error=document.getElementById('err');error.style.display='none';
  try{await persistenceReady;await signInWithEmailAndPassword(auth,email,password);}
