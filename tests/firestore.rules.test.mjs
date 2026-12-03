@@ -78,9 +78,10 @@ test("public users can read one unguessable tracking document but cannot list tr
 test("customer can atomically create a valid private order and matching tracking document", async () => {
   const db = env.unauthenticatedContext().firestore();
   const pedidoRef = doc(collection(db, "pedidos"));
-  const trackingRef = doc(db, "seguimientos", token);
+  const newToken = "c".repeat(64);
+  const trackingRef = doc(db, "seguimientos", newToken);
   const batch = writeBatch(db);
-  batch.set(pedidoRef, order());
+  batch.set(pedidoRef, order({ trackingToken: newToken }));
   batch.set(trackingRef, { pedidoId: pedidoRef.id, estado: "nuevo", timestampMs: 1700000000000 });
   await assertSucceeds(batch.commit());
   await assertSucceeds(getDoc(trackingRef));
