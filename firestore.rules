@@ -13,7 +13,7 @@ service cloud.firestore {
 
     function validItemsAndTotal() {
       return request.resource.data.items is map
-        && request.resource.data.total == 30000.0;
+        && request.resource.data.total > 0;
     }
 
     match /admins/{uid} {
