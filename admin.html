@@ -243,6 +243,7 @@ window.addEventListener('aureoAuthChanged', e=>{
   }
 });
 
+function escapeHtml(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
@@ -260,7 +261,7 @@ function iniciarEscucha(){
     renderTodo();
   }, (error)=>{
     console.error(error);
-    document.getElementById('pedidosList').innerHTML='<div class="empty">Error al cargar pedidos: '+(error.code||error.message||'error desconocido')+'</div>';
+    document.getElementById('pedidosList').textContent='Error al cargar pedidos: '+(error.code||error.message||'error desconocido');
   });
 }
 
@@ -285,16 +286,16 @@ function renderTodo(){
       <div class="pedido-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
           <div class="pedido-num">#${p.id.slice(-4).toUpperCase()} · ${p.timestampMs?formatFecha(p.timestampMs):''}</div>
-          <div class="pedido-nombre">${p.nombre||'Sin nombre'}</div>
+          <div class="pedido-nombre">${escapeHtml(p.nombre||'Sin nombre')}</div>
           <div class="pedido-hora">${p.timestampMs?formatHora(p.timestampMs):''}</div>
         </div>
-        <div class="estado-badge estado-${p.estado||'nuevo'}">${estadoLabel(p.estado||'nuevo')}</div>
+        <div class="estado-badge estado-${['nuevo','preparando','en_camino','entregado','cancelado'].includes(p.estado)?p.estado:'nuevo'}">${escapeHtml(estadoLabel(p.estado||'nuevo'))}</div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
-        <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
+        <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
+        <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
         <div style="margin:10px 0">
-          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}
+          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
         </div>
         <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
         <div class="estado-btns">
