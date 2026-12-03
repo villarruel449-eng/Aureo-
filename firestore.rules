@@ -19,28 +19,28 @@ service cloud.firestore {
           'Coca Cola', 'Fanta', 'Lima Limón', 'Café'
         ])
         && items.keys().size() > 0
-        && items.get('Burger', 0) is int
+        && items.get('Burger', 0) is number && items.get('Burger', 0) % 1 == 0
         && items.get('Burger', 0) >= 0 && items.get('Burger', 0) <= 20
         && (!('Burger' in items) || items.get('Burger', 0) > 0)
-        && items.get('Pizza', 0) is int
+        && items.get('Pizza', 0) is number && items.get('Pizza', 0) % 1 == 0
         && items.get('Pizza', 0) >= 0 && items.get('Pizza', 0) <= 20
         && (!('Pizza' in items) || items.get('Pizza', 0) > 0)
-        && items.get('Donuts', 0) is int
+        && items.get('Donuts', 0) is number && items.get('Donuts', 0) % 1 == 0
         && items.get('Donuts', 0) >= 0 && items.get('Donuts', 0) <= 20
         && (!('Donuts' in items) || items.get('Donuts', 0) > 0)
-        && items.get('Papas Fritas', 0) is int
+        && items.get('Papas Fritas', 0) is number && items.get('Papas Fritas', 0) % 1 == 0
         && items.get('Papas Fritas', 0) >= 0 && items.get('Papas Fritas', 0) <= 20
         && (!('Papas Fritas' in items) || items.get('Papas Fritas', 0) > 0)
-        && items.get('Coca Cola', 0) is int
+        && items.get('Coca Cola', 0) is number && items.get('Coca Cola', 0) % 1 == 0
         && items.get('Coca Cola', 0) >= 0 && items.get('Coca Cola', 0) <= 20
         && (!('Coca Cola' in items) || items.get('Coca Cola', 0) > 0)
-        && items.get('Fanta', 0) is int
+        && items.get('Fanta', 0) is number && items.get('Fanta', 0) % 1 == 0
         && items.get('Fanta', 0) >= 0 && items.get('Fanta', 0) <= 20
         && (!('Fanta' in items) || items.get('Fanta', 0) > 0)
-        && items.get('Lima Limón', 0) is int
+        && items.get('Lima Limón', 0) is number && items.get('Lima Limón', 0) % 1 == 0
         && items.get('Lima Limón', 0) >= 0 && items.get('Lima Limón', 0) <= 20
         && (!('Lima Limón' in items) || items.get('Lima Limón', 0) > 0)
-        && items.get('Café', 0) is int
+        && items.get('Café', 0) is number && items.get('Café', 0) % 1 == 0
         && items.get('Café', 0) >= 0 && items.get('Café', 0) <= 20
         && (!('Café' in items) || items.get('Café', 0) > 0)
         && request.resource.data.total == (
@@ -85,10 +85,10 @@ service cloud.firestore {
         && request.resource.data.direccion.size() > 0
         && request.resource.data.direccion.size() <= 300
         && validItemsAndTotal()
-        && request.resource.data.total is int
+        && request.resource.data.total is number && request.resource.data.total % 1 == 0
         && request.resource.data.total > 0
         && request.resource.data.estado == 'nuevo'
-        && request.resource.data.timestampMs is int
+        && request.resource.data.timestampMs is number && request.resource.data.timestampMs % 1 == 0
         && request.resource.data.trackingToken is string
         && request.resource.data.trackingToken.matches('^[a-f0-9]{64}$')
         && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
