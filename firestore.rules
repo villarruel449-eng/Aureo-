@@ -6,22 +6,24 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // Este documento se crea manualmente desde Firebase Console.
-    // Ningún usuario puede darse permisos de administrador desde la app.
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, create, update, delete: if false;
     }
 
-    // Solo administradores autenticados pueden consultar o modificar franquicias.
     match /franquicias/{franquiciaId} {
       allow read, create, update, delete: if isAdmin();
     }
 
     match /pedidos/{pedidoId} {
-      // El cliente puede crear un pedido nuevo, pero no leer el listado ni alterarlo.
+      // Los pedidos contienen datos privados y no son legibles públicamente.
       allow create: if request.resource.data.keys().hasAll([
-          'nombre', 'direccion', 'items', 'total', 'estado', 'timestamp', 'timestampMs'
+          'nombre', 'direccion', 'items', 'total', 'estado',
+          'timestamp', 'timestampMs', 'trackingToken'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'nombre', 'direccion', 'items', 'total', 'estado',
+          'timestamp', 'timestampMs', 'trackingToken', 'clienteLat', 'clienteLng'
         ])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
@@ -33,15 +35,43 @@ service cloud.firestore {
         && request.resource.data.total is number
         && request.resource.data.total > 0
         && request.resource.data.estado == 'nuevo'
-        && request.resource.data.timestampMs is int;
+        && request.resource.data.timestampMs is int
+        && request.resource.data.trackingToken is string
+        && request.resource.data.trackingToken.matches('^[a-f0-9]{64}$')
+        && (!('clienteLat' in request.resource.data) || request.resource.data.clienteLat is number)
+        && (!('clienteLng' in request.resource.data) || request.resource.data.clienteLng is number);
 
-      // El seguimiento público funciona únicamente con el ID exacto del pedido.
-      allow get: if true;
-      // Historial y cambios de estado quedan reservados a administradores.
-      allow list, update, delete: if isAdmin();
+      allow get, list, update, delete: if isAdmin();
     }
 
-    // Todo lo demás queda cerrado por defecto.
+    // El token aleatorio de 256 bits funciona como credencial de solo lectura.
+    // Este documento nunca contiene nombre, domicilio, productos ni importe.
+    match /seguimientos/{token} {
+      allow get: if true;
+      allow list: if false;
+
+      // La creación debe ocurrir en el mismo batch que el pedido privado
+      // y ambos documentos deben contener el mismo token.
+      allow create: if request.resource.data.keys().hasAll([
+          'pedidoId', 'estado', 'timestampMs'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'pedidoId', 'estado', 'timestampMs', 'clienteLat', 'clienteLng'
+        ])
+        && request.resource.data.pedidoId is string
+        && request.resource.data.estado == 'nuevo'
+        && request.resource.data.timestampMs is int
+        && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.trackingToken == token
+        && (!('clienteLat' in request.resource.data) || request.resource.data.clienteLat is number)
+        && (!('clienteLng' in request.resource.data) || request.resource.data.clienteLng is number);
+
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'estado', 'deliveryLat', 'deliveryLng', 'deliveryTs', 'actualizadoMs'
+        ]);
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
