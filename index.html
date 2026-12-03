@@ -303,6 +303,7 @@
       });
       // El documento público contiene solo los datos mínimos para seguir el envío.
       batch.set(seguimientoRef, {
+        pedidoId: pedidoRef.id,
         estado: 'nuevo',
         timestampMs,
         ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
@@ -310,7 +311,7 @@
       await batch.commit();
 
       const linkSeguir = new URL('seguimiento.html?token='+token, location.href).href;
-      try{ localStorage.setItem('aureo_ultimo_pedido', linkSeguir); }catch(e){}
+      try{ localStorage.setItem('aureo_ultimo_pedido_v2', linkSeguir); }catch(e){}
 
       mostrarToast('✦ ¡Pedido enviado con éxito!');
 
@@ -351,7 +352,7 @@
 
   (function(){
     try{
-      const l=localStorage.getItem('aureo_ultimo_pedido');
+      const l=localStorage.getItem('aureo_ultimo_pedido_v2');
       if(l){ const a=document.getElementById('linkSeguir'); a.href=l; a.style.display='block'; }
     }catch(e){}
   })();
