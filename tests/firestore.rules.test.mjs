@@ -90,7 +90,13 @@ test("customer can atomically create a valid private order and matching tracking
 
 test("customer cannot create orders with incorrect totals or out-of-range coordinates", async () => {
   const db = env.unauthenticatedContext().firestore();
-  await assertFails(setDoc(doc(db, "pedidos/bad-total"), order({ total: 0 })));
+  await assertFails(setDoc(doc(db, "pedidos/bad-total"), order({ total: 1 })));
+  await assertFails(setDoc(doc(db, "pedidos/bad-lat"), order({
+    clienteLat: 999, clienteLng: 20, trackingToken: "d".repeat(64)
+  })));
+  await assertFails(setDoc(doc(db, "pedidos/orphan"), order({
+    trackingToken: "e".repeat(64)
+  })));
 
 });
 
