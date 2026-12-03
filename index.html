@@ -227,7 +227,7 @@
   let total = 0;
   let enviando = false;
 
-  function formatPrice(n){ return '
+  function formatPrice(n){ return String.fromCharCode(36)+n.toLocaleString('es-AR'); }
 
   function sumar(item, precio, card){
     lista[item]=(lista[item]||0)+1;
