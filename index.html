@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -33,6 +33,15 @@
   window.firebaseAddDoc = addDoc;
   window.firebaseCollection = collection;
   window.firebaseServerTimestamp = serverTimestamp;
+  window.firebaseCreateOrder = async (pedidoData, seguimientoData) => {
+    const pedidoRef = doc(collection(db, 'pedidos'));
+    const seguimientoRef = doc(db, 'seguimientos', pedidoData.trackingToken);
+    const batch = writeBatch(db);
+    batch.set(pedidoRef, pedidoData);
+    batch.set(seguimientoRef, { ...seguimientoData, pedidoId: pedidoRef.id });
+    await batch.commit();
+    return pedidoRef.id;
+  };
   window.firebaseReady = true;
   window.dispatchEvent(new Event('firebaseReady'));
 </script>
@@ -229,7 +238,14 @@
 
   function formatPrice(n){ return '$'+n.toLocaleString('es-AR'); }
 
+  function crearTokenSeguimiento(){
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
   function sumar(item, precio, card){
+    if((lista[item]||0)>=20){ mostrarToast('Máximo 20 unidades por producto'); return; }
     lista[item]=(lista[item]||0)+1;
     total+=precio;
     const badge=document.getElementById('badge-'+item);
@@ -285,19 +301,26 @@
 
     try{
       const ubic = await obtenerUbicacion();
-      const ref = await window.firebaseAddDoc(window.firebaseCollection(window.firebaseDB,'pedidos'),{
+      const token = crearTokenSeguimiento();
+      const timestampMs = Date.now();
+      await window.firebaseCreateOrder({
         nombre: nombre.toUpperCase(),
         direccion: direccion.toUpperCase(),
         items: lista,
         total: total,
         estado: 'nuevo',
+        trackingToken: token,
         timestamp: window.firebaseServerTimestamp(),
-        timestampMs: Date.now(),
+        timestampMs,
+        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
+      }, {
+        estado: 'nuevo',
+        timestampMs,
         ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
       });
 
-      const linkSeguir = new URL('seguimiento.html?id='+ref.id, location.href).href;
-      try{ localStorage.setItem('aureo_ultimo_pedido', linkSeguir); }catch(e){}
+      const linkSeguir = new URL('seguimiento.html?token='+token, location.href).href;
+      try{ localStorage.setItem('aureo_ultimo_pedido_v2', linkSeguir); }catch(e){}
 
       mostrarToast('✦ ¡Pedido enviado con éxito!');
 
@@ -338,7 +361,7 @@
 
   (function(){
     try{
-      const l=localStorage.getItem('aureo_ultimo_pedido');
+      const l=localStorage.getItem('aureo_ultimo_pedido_v2');
       if(l){ const a=document.getElementById('linkSeguir'); a.href=l; a.style.display='block'; }
     }catch(e){}
   })();

@@ -36,7 +36,13 @@
     return signInWithEmailAndPassword(auth, email, password);
   };
   window.firebaseSignOut = () => signOut(auth);
-  onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
+  // Esperar a que la persistencia local esté lista antes de restaurar la sesión.
+  persistenceReady.then(() => {
+    onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
+  }).catch(error => {
+    console.error("No se pudo restaurar la sesión de Aureo:", error);
+    window.dispatchEvent(new CustomEvent("aureoAuthError", { detail: { code: error.code || "auth/persistence-error" } }));
+  });
 
   window.firebaseDB = db;
   window.firebaseCollection = collection;
@@ -156,7 +162,6 @@
 
   <main>
     <div class="conexion-pill"><span class="conexion-dot"></span> Conectado en tiempo real</div>
-    <div id="firebaseDiag" style="font-size:10px;color:#b8a978;text-align:center;word-break:break-all;margin:-8px 0 14px">Verificando administrador...</div>
 
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Pedidos hoy</div></div>
@@ -220,15 +225,10 @@ async function mostrarPanel(user){
   if(!user) return;
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('panel').style.display='block';
-  const diag=document.getElementById('firebaseDiag');
-  diag.textContent='Proyecto: aureo-app-3b6f8 | UID conectado: '+user.uid+' | Verificando documento admins...';
   try{
     await user.getIdToken(true);
-    const adminDoc=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'admins',user.uid));
-    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Documento admins: '+(adminDoc.exists()?'ENCONTRADO':'NO ENCONTRADO');
   }catch(err){
-    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
-    console.error('Diagnóstico admins:',err);
+    console.error('No se pudo actualizar la sesión del administrador:',err);
   }
   iniciarEscucha();
 }
@@ -243,6 +243,7 @@ window.addEventListener('aureoAuthChanged', e=>{
   }
 });
 
+function escapeHtml(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
@@ -260,7 +261,7 @@ function iniciarEscucha(){
     renderTodo();
   }, (error)=>{
     console.error(error);
-    document.getElementById('pedidosList').innerHTML='<div class="empty">Error al cargar pedidos: '+(error.code||error.message||'error desconocido')+'</div>';
+    document.getElementById('pedidosList').textContent='Error al cargar pedidos: '+(error.code||error.message||'error desconocido');
   });
 }
 
@@ -285,16 +286,16 @@ function renderTodo(){
       <div class="pedido-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
           <div class="pedido-num">#${p.id.slice(-4).toUpperCase()} · ${p.timestampMs?formatFecha(p.timestampMs):''}</div>
-          <div class="pedido-nombre">${p.nombre||'Sin nombre'}</div>
+          <div class="pedido-nombre">${escapeHtml(p.nombre||'Sin nombre')}</div>
           <div class="pedido-hora">${p.timestampMs?formatHora(p.timestampMs):''}</div>
         </div>
-        <div class="estado-badge estado-${p.estado||'nuevo'}">${estadoLabel(p.estado||'nuevo')}</div>
+        <div class="estado-badge estado-${['nuevo','preparando','en_camino','entregado','cancelado'].includes(p.estado)?p.estado:'nuevo'}">${escapeHtml(estadoLabel(p.estado||'nuevo'))}</div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
-        <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
+        <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
+        <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
         <div style="margin:10px 0">
-          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}
+          ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
         </div>
         <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
         <div class="estado-btns">
@@ -303,14 +304,45 @@ function renderTodo(){
           <button class="estado-btn btn-en_camino" onclick="cambiarEstado('${p.id}','en_camino')">En camino</button>
           <button class="estado-btn btn-entregado" onclick="cambiarEstado('${p.id}','entregado')">Entregado</button>
           <button class="estado-btn btn-cancelado" onclick="cambiarEstado('${p.id}','cancelado')">Cancelar</button>
+          <button class="estado-btn" style="background:rgba(212,175,55,.12);color:var(--gold);border:1px solid var(--border)" onclick="asignarRepartidor('${p.id}')">${p.repartidorUid?'Cambiar repartidor':'Asignar repartidor'}</button>
         </div>
       </div>
     </div>`).join('');
 }
 
+async function asignarRepartidor(id){
+  const actual=pedidosCache.find(p=>p.id===id);
+  const uid=prompt('Ingresá el UID de Firebase Authentication del repartidor autorizado:',actual?.repartidorUid||'');
+  if(uid===null) return;
+  const limpio=uid.trim();
+  if(!limpio){ mostrarToast('Ingresá un UID válido'); return; }
+  try{
+    const repartidor=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'repartidores',limpio));
+    if(!repartidor.exists() || repartidor.data().activo!==true){
+      mostrarToast('Ese UID no está habilitado como repartidor');
+      return;
+    }
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id),{repartidorUid:limpio});
+    mostrarToast('Repartidor asignado correctamente');
+  }catch(err){console.error(err);mostrarToast('No se pudo asignar: '+(err.code||err.message));}
+}
+
 async function cambiarEstado(id, estado){
   try{
+    const pedido = pedidosCache.find(p => p.id === id);
     await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
+    if(pedido && pedido.trackingToken){
+      try{
+        await window.firebaseUpdateDoc(
+          window.firebaseDoc(window.firebaseDB,'seguimientos',pedido.trackingToken),
+          { estado, actualizadoMs: Date.now() }
+        );
+      }catch(syncError){
+        console.error('El pedido cambió, pero no se pudo sincronizar el seguimiento:',syncError);
+        mostrarToast('Pedido actualizado; seguimiento pendiente de sincronizar');
+        return;
+      }
+    }
     mostrarToast('Estado actualizado: '+estadoLabel(estado));
   } catch(err){
     console.error(err);

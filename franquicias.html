@@ -218,6 +218,7 @@ window.addEventListener('aureoAuthChanged', e=>{
     if(unsubPed){unsubPed();unsubPed=null;}
   }
 });
+function escapeHtml(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 
@@ -230,7 +231,8 @@ function iniciarEscucha(){
     (snapshot)=>{
       franquiciasCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
       renderTodo();
-    }
+    },
+    (error)=>{ console.error('Error cargando franquicias:',error); document.getElementById('franquiciasList').textContent='No se pudieron cargar las franquicias: '+(error.code||error.message); }
   );
 
   const qPed = window.firebaseQuery(
@@ -240,7 +242,7 @@ function iniciarEscucha(){
   unsubPed = window.firebaseOnSnapshot(qPed, (snapshot)=>{
     pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
     renderTodo();
-  });
+  }, (error)=>{ console.error('Error cargando pedidos:',error); document.getElementById('franquiciasList').textContent='No se pudieron cargar las estadísticas: '+(error.code||error.message); });
 }
 
 function renderTodo(){
@@ -262,20 +264,20 @@ function renderTodo(){
     <div class="franquicia-card">
       <div class="franquicia-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
-          <div class="franquicia-nombre">${f.nombre}</div>
-          <div class="franquicia-zona">📍 ${f.zona}</div>
+          <div class="franquicia-nombre">${escapeHtml(f.nombre)}</div>
+          <div class="franquicia-zona">📍 ${escapeHtml(f.zona)}</div>
         </div>
-        <div class="estado-pill ${f.estado}">${f.estado.toUpperCase()}</div>
+        <div class="estado-pill ${f.estado==='activa'?'activa':'pausada'}">${escapeHtml(f.estado.toUpperCase())}</div>
       </div>
       <div class="franquicia-body">
         <div class="mini-stats">
           <div class="mini-stat"><div class="mini-val">${pedidosHoy.length}</div><div class="mini-label">Hoy</div></div>
-          <div class="mini-stat"><div class="mini-val">${pedidosCache.length}</div><div class="mini-label">Red total</div></div>
-          <div class="mini-stat"><div class="mini-val">${formatPrice(facturacion)}</div><div class="mini-label">Facturado</div></div>
+          <div class="mini-stat"><div class="mini-val">${pedidosCache.length}</div><div class="mini-label">Pedidos de la red</div></div>
+          <div class="mini-stat"><div class="mini-val">${formatPrice(facturacion)}</div><div class="mini-label">Facturación de la red</div></div>
         </div>
         <div style="margin-bottom:12px">
-          <div class="info-row"><span>Encargado</span><span>${f.encargado}</span></div>
-          <div class="info-row"><span>Teléfono</span><span>${f.telefono}</span></div>
+          <div class="info-row"><span>Encargado</span><span>${escapeHtml(f.encargado)}</span></div>
+          <div class="info-row"><span>Teléfono</span><span>${escapeHtml(f.telefono)}</span></div>
           <div class="info-row"><span>Alta</span><span>${f.creado?formatFecha(f.creado):''}</span></div>
         </div>
         <div class="acciones">

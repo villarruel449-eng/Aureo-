@@ -237,6 +237,7 @@ window.addEventListener('aureoAuthChanged', e=>{
     if(unsubscribe){ unsubscribe(); unsubscribe=null; }
   }
 });
+function escapeHtml(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
@@ -251,7 +252,7 @@ function iniciarEscucha(){
     renderTodo();
   }, (error)=>{
     console.error(error);
-    document.getElementById('historialList').innerHTML='<div class="empty">Error al cargar pedidos: '+(error.code||error.message||'error desconocido')+'</div>';
+    document.getElementById('historialList').textContent='Error al cargar pedidos: '+(error.code||error.message||'error desconocido');
   });
 }
 
@@ -310,17 +311,17 @@ function renderTodo(){
       <div class="pedido-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
           <div class="pedido-num">#${p.id.slice(-4).toUpperCase()}</div>
-          <div class="pedido-nombre">${p.nombre||'Sin nombre'}</div>
+          <div class="pedido-nombre">${escapeHtml(p.nombre||'Sin nombre')}</div>
           <div class="pedido-meta">${p.timestampMs?formatFecha(p.timestampMs)+' · '+formatHora(p.timestampMs):''}</div>
         </div>
         <div style="text-align:right">
-          <div class="estado-badge estado-${p.estado||'nuevo'}" style="margin-bottom:6px">${estadoLabel(p.estado||'nuevo')}</div>
+          <div class="estado-badge estado-${['nuevo','preparando','en_camino','entregado','cancelado'].includes(p.estado)?p.estado:'nuevo'}" style="margin-bottom:6px">${escapeHtml(estadoLabel(p.estado||'nuevo'))}</div>
           <div style="font-family:'Playfair Display',serif;color:var(--gold);font-size:14px;font-weight:700">${formatPrice(p.total)}</div>
         </div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
-        <div style="margin:8px 0">${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}</div>
+        <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
+        <div style="margin:8px 0">${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}</div>
         <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
       </div>
     </div>`).join('');
@@ -341,7 +342,7 @@ function exportarCSV(){
       estadoLabel(p.estado||'nuevo')
     ])
   ];
-  const csv=filas.map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');
+  const csv=filas.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
@@ -357,18 +358,7 @@ function mostrarToast(msg){
   clearTimeout(t._timer);
   t._timer=setTimeout(()=>t.classList.remove('show'),2500);
 }
-window.addEventListener('aureoAuthChanged', (event)=>{
-  const user=event.detail.user;
-  if(user){
-    document.getElementById('loginScreen').style.display='none';
-    document.getElementById('panel').style.display='block';
-    if(!unsubscribe) iniciarEscucha();
-  } else {
-    if(unsubscribe) { unsubscribe(); unsubscribe=null; }
-    document.getElementById('loginScreen').style.display='flex';
-    document.getElementById('panel').style.display='none';
-  }
-});
+// El listener de autenticación único está declarado al inicio del script.
 </script>
 </body>
 </html>

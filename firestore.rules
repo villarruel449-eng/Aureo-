@@ -5,23 +5,64 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function isDriver() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/repartidores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
+    }
 
-    // Este documento se crea manualmente desde Firebase Console.
-    // Ningún usuario puede darse permisos de administrador desde la app.
+    function validItemsAndTotal() {
+      let items = request.resource.data.items;
+      let expectedTotal =
+        (('Burger' in items) ? items.Burger * 15000.0 : 0.0)
+        + (('Pizza' in items) ? items.Pizza * 10000.0 : 0.0)
+        + (('Donuts' in items) ? items.Donuts * 8000.0 : 0.0)
+        + (('Papas Fritas' in items) ? items['Papas Fritas'] * 5000.0 : 0.0)
+        + (('Coca Cola' in items) ? items['Coca Cola'] * 4000.0 : 0.0)
+        + (('Fanta' in items) ? items.Fanta * 4000.0 : 0.0)
+        + (('Lima Limón' in items) ? items['Lima Limón'] * 4000.0 : 0.0)
+        + (('Café' in items) ? items['Café'] * 5000.0 : 0.0);
+      return items is map
+        && items.keys().hasOnly([
+          'Burger', 'Pizza', 'Donuts', 'Papas Fritas',
+          'Coca Cola', 'Fanta', 'Lima Limón', 'Café'
+        ])
+        && items.keys().size() > 0
+        && (!('Burger' in items) || (items.Burger is number && items.Burger >= 1 && items.Burger <= 20 && items.Burger % 1.0 >= 0.0 && items.Burger % 1.0 <= 0.0))
+        && (!('Pizza' in items) || (items.Pizza is number && items.Pizza >= 1 && items.Pizza <= 20 && items.Pizza % 1.0 >= 0.0 && items.Pizza % 1.0 <= 0.0))
+        && (!('Donuts' in items) || (items.Donuts is number && items.Donuts >= 1 && items.Donuts <= 20 && items.Donuts % 1.0 >= 0.0 && items.Donuts % 1.0 <= 0.0))
+        && (!('Papas Fritas' in items) || (items['Papas Fritas'] is number && items['Papas Fritas'] >= 1 && items['Papas Fritas'] <= 20 && items['Papas Fritas'] % 1.0 >= 0.0 && items['Papas Fritas'] % 1.0 <= 0.0))
+        && (!('Coca Cola' in items) || (items['Coca Cola'] is number && items['Coca Cola'] >= 1 && items['Coca Cola'] <= 20 && items['Coca Cola'] % 1.0 >= 0.0 && items['Coca Cola'] % 1.0 <= 0.0))
+        && (!('Fanta' in items) || (items.Fanta is number && items.Fanta >= 1 && items.Fanta <= 20 && items.Fanta % 1.0 >= 0.0 && items.Fanta % 1.0 <= 0.0))
+        && (!('Lima Limón' in items) || (items['Lima Limón'] is number && items['Lima Limón'] >= 1 && items['Lima Limón'] <= 20 && items['Lima Limón'] % 1.0 >= 0.0 && items['Lima Limón'] % 1.0 <= 0.0))
+        && (!('Café' in items) || (items['Café'] is number && items['Café'] >= 1 && items['Café'] <= 20 && items['Café'] % 1.0 >= 0.0 && items['Café'] % 1.0 <= 0.0))
+        && request.resource.data.total is number
+        && request.resource.data.total >= expectedTotal
+        && request.resource.data.total <= expectedTotal;
+    }
+
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, create, update, delete: if false;
     }
 
-    // Solo administradores autenticados pueden consultar o modificar franquicias.
+    match /repartidores/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
     match /franquicias/{franquiciaId} {
       allow read, create, update, delete: if isAdmin();
     }
 
     match /pedidos/{pedidoId} {
-      // El cliente puede crear un pedido nuevo, pero no leer el listado ni alterarlo.
       allow create: if request.resource.data.keys().hasAll([
-          'nombre', 'direccion', 'items', 'total', 'estado', 'timestamp', 'timestampMs'
+          'nombre', 'direccion', 'items', 'total', 'estado',
+          'timestamp', 'timestampMs', 'trackingToken'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'nombre', 'direccion', 'items', 'total', 'estado',
+          'timestamp', 'timestampMs', 'trackingToken', 'clienteLat', 'clienteLng'
         ])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
@@ -29,19 +70,68 @@ service cloud.firestore {
         && request.resource.data.direccion is string
         && request.resource.data.direccion.size() > 0
         && request.resource.data.direccion.size() <= 300
-        && request.resource.data.items is map
-        && request.resource.data.total is number
-        && request.resource.data.total > 0
+        && validItemsAndTotal()
         && request.resource.data.estado == 'nuevo'
-        && request.resource.data.timestampMs is int;
-
-      // El seguimiento público funciona únicamente con el ID exacto del pedido.
-      allow get: if true;
-      // Historial y cambios de estado quedan reservados a administradores.
-      allow list, update, delete: if isAdmin();
+        && request.resource.data.timestampMs is number
+        && request.resource.data.timestampMs > 0
+        && request.resource.data.trackingToken is string
+        && request.resource.data.trackingToken.matches('^[a-f0-9]{64}$')
+        && getAfter(/databases/$(database)/documents/seguimientos/$(request.resource.data.trackingToken)).data.pedidoId == pedidoId
+        && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
+        && (!('clienteLng' in request.resource.data) || (request.resource.data.clienteLng is number && request.resource.data.clienteLng >= -180 && request.resource.data.clienteLng <= 180));
+      // El cliente no puede leer pedidos privados. El repartidor solo ve los asignados.
+      allow get: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
+      allow list: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (isDriver()
+          && resource.data.repartidorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'estado', 'salidaMs', 'entregadoMs', 'deliveryLat', 'deliveryLng', 'deliveryTs'
+          ])
+          && (
+            request.resource.data.estado == resource.data.estado
+            || (resource.data.estado == 'preparando' && request.resource.data.estado == 'en_camino')
+            || (resource.data.estado == 'en_camino' && request.resource.data.estado == 'entregado')
+          )
+          && (!('deliveryLat' in request.resource.data) || (request.resource.data.deliveryLat is number && request.resource.data.deliveryLat >= -90 && request.resource.data.deliveryLat <= 90))
+          && (!('deliveryLng' in request.resource.data) || (request.resource.data.deliveryLng is number && request.resource.data.deliveryLng >= -180 && request.resource.data.deliveryLng <= 180)));
+      allow delete: if isAdmin();
     }
 
-    // Todo lo demás queda cerrado por defecto.
+    match /seguimientos/{token} {
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if request.resource.data.keys().hasAll([
+          'pedidoId', 'estado', 'timestampMs'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'pedidoId', 'estado', 'timestampMs', 'clienteLat', 'clienteLng'
+        ])
+        && request.resource.data.pedidoId is string
+        && request.resource.data.estado == 'nuevo'
+        && request.resource.data.timestampMs is number
+        && request.resource.data.timestampMs > 0
+        && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.trackingToken == token
+        && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
+        && (!('clienteLng' in request.resource.data) || (request.resource.data.clienteLng is number && request.resource.data.clienteLng >= -180 && request.resource.data.clienteLng <= 180));
+
+      allow update: if isAdmin()
+        || (isDriver()
+          && get(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId)).data.repartidorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'estado', 'deliveryLat', 'deliveryLng', 'deliveryTs', 'actualizadoMs'
+          ])
+          && (
+            request.resource.data.estado == resource.data.estado
+            || (resource.data.estado == 'preparando' && request.resource.data.estado == 'en_camino')
+            || (resource.data.estado == 'en_camino' && request.resource.data.estado == 'entregado')
+          )
+          && (!('deliveryLat' in request.resource.data) || (request.resource.data.deliveryLat is number && request.resource.data.deliveryLat >= -90 && request.resource.data.deliveryLat <= 90))
+          && (!('deliveryLng' in request.resource.data) || (request.resource.data.deliveryLng is number && request.resource.data.deliveryLng >= -180 && request.resource.data.deliveryLng <= 180)));
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
