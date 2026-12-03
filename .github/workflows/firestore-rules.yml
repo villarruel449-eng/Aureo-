@@ -3,8 +3,6 @@ name: Firestore security rules
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [aureo/estabilizacion-seguridad]
 
 jobs:
   firestore-rules:
@@ -18,5 +16,5 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: npm install
+      - run: npm install --no-audit --no-fund
       - run: npm run test:rules
