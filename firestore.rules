@@ -31,7 +31,7 @@ service cloud.firestore {
     }
 
     match /pedidos/{pedidoId} {
-      allow create: if request.resource.data.total == 30000;
+      allow create: if request.resource.data.total > 0;
 
       // El cliente no puede leer pedidos privados. El repartidor solo ve los asignados.
       allow get: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
