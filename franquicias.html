@@ -230,6 +230,10 @@ function iniciarEscucha(){
     (snapshot)=>{
       franquiciasCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
       renderTodo();
+    },
+    (error)=>{
+      console.error('Error leyendo franquicias:',error);
+      document.getElementById('franquiciasList').innerHTML='<div class="empty">No se pudieron cargar las franquicias: '+(error.code||error.message||'error desconocido')+'</div>';
     }
   );
 
@@ -240,6 +244,9 @@ function iniciarEscucha(){
   unsubPed = window.firebaseOnSnapshot(qPed, (snapshot)=>{
     pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
     renderTodo();
+  }, (error)=>{
+    console.error('Error leyendo pedidos:',error);
+    mostrarToast('Error al cargar pedidos: '+(error.code||error.message||'desconocido'));
   });
 }
 
