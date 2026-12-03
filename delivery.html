@@ -42,10 +42,10 @@
   <div class="login-box">
     <div class="logo">AURE<span>O</span></div>
     <div class="sub" style="margin-bottom:18px">Panel repartidor</div>
-    <input id="u" type="text" placeholder="Usuario" autocomplete="off">
+    <input id="u" type="email" placeholder="Correo del repartidor" autocomplete="username">
     <input id="p" type="password" placeholder="Contraseña">
     <button class="btn btn-go" onclick="entrar()">Ingresar</button>
-    <div class="err" id="err">Usuario o contraseña incorrectos</div>
+    <div class="err" id="err">Ingresá con tu cuenta de repartidor autorizada.</div>
   </div>
 </div>
 
@@ -60,124 +60,71 @@
 <div class="toast" id="toast"></div>
 
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-
-  const app = initializeApp({
-    apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
-    authDomain: "aureo-app-3b6f8.firebaseapp.com",
-    projectId: "aureo-app-3b6f8",
-    storageBucket: "aureo-app-3b6f8.firebasestorage.app",
-    messagingSenderId: "432222510175",
-    appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
-  });
-  const db = getFirestore(app);
-
-  const USUARIO = 'aureo', PASSWORD = 'admin2026';
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const fmt = n => '$' + (n || 0).toLocaleString('es-AR');
-  const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 2500); };
-
-  let pedidos = [], watchId = null, activoId = null, ultimoEnvio = 0, wakeLock = null, escuchando = false;
-  try { activoId = localStorage.getItem('aureo_entrega_activa'); } catch (e) {}
-
-  window.entrar = () => {
-    if (document.getElementById('u').value.trim() === USUARIO && document.getElementById('p').value.trim() === PASSWORD) {
-      try { sessionStorage.setItem('aureo_admin_auth', '1'); } catch (e) {}
-      mostrar();
-    } else document.getElementById('err').style.display = 'block';
-  };
-  function mostrar() {
-    document.getElementById('login').style.display = 'none';
-    if (!escuchando) { escuchando = true; escuchar(); }
-  }
-  let auth = false;
-  try { auth = sessionStorage.getItem('aureo_admin_auth') === '1'; } catch (e) {}
-  if (auth) mostrar();
-
-  function escuchar() {
-    onSnapshot(collection(db, 'pedidos'), snap => {
-      pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(p => p.estado === 'preparando' || p.estado === 'en_camino')
-        .sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0));
-      // retomar GPS si había una entrega activa
-      const act = pedidos.find(p => p.id === activoId && p.estado === 'en_camino');
-      if (act && watchId === null) iniciarGPS(act.id);
-      if (!act && activoId && watchId !== null) detenerGPS();
-      render();
-    }, err => { console.error(err); document.getElementById('lista').innerHTML = '<div class="empty">Error de conexión</div>'; });
-  }
-
-  function render() {
-    const l = document.getElementById('lista');
-    if (!pedidos.length) { l.innerHTML = '<div class="empty">No hay pedidos listos para entregar.<br>Cuando el admin los marque como "Preparando" aparecen acá.</div>'; return; }
-    l.innerHTML = pedidos.map(p => {
-      const enCamino = p.estado === 'en_camino';
-      const items = Object.entries(p.items || {}).map(([k, v]) => `${esc(v)}x ${esc(k)}`).join(' · ');
-      const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((p.direccion || '') + ', Buenos Aires');
-      return `<div class="card ${enCamino ? 'activo' : ''}">
-        <div class="nombre">${esc(p.nombre)}</div>
-        <div class="dir">📍 ${esc(p.direccion)}</div>
-        <div class="items">${items}</div>
-        <div class="tot">${fmt(p.total)}</div>
-        <button class="btn btn-map" onclick="window.open('${maps}','_blank')">Abrir en Google Maps</button>
-        ${enCamino
-          ? `<button class="btn btn-ok" onclick="entregar('${p.id}')">✔ Marcar entregado</button>`
-          : `<button class="btn btn-go" onclick="salir('${p.id}')">🛵 Salir a entregar</button>`}
-      </div>`;
-    }).join('');
-  }
-
-  window.salir = async id => {
-    if (!('geolocation' in navigator)) { toast('Este celular no tiene GPS'); return; }
-    try {
-      await updateDoc(doc(db, 'pedidos', id), { estado: 'en_camino', salidaMs: Date.now() });
-      iniciarGPS(id);
-      toast('Entrega iniciada: el cliente te ve en el mapa');
-    } catch (e) { console.error(e); toast('⚠ No se pudo iniciar'); }
-  };
-
-  window.entregar = async id => {
-    try {
-      await updateDoc(doc(db, 'pedidos', id), { estado: 'entregado', entregadoMs: Date.now() });
-      if (id === activoId) detenerGPS();
-      toast('✦ Pedido entregado');
-    } catch (e) { console.error(e); toast('⚠ No se pudo actualizar'); }
-  };
-
-  function iniciarGPS(id) {
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    activoId = id;
-    try { localStorage.setItem('aureo_entrega_activa', id); } catch (e) {}
-    pedirPantalla();
-    watchId = navigator.geolocation.watchPosition(pos => {
-      const ahora = Date.now();
-      document.getElementById('gps').innerHTML = '<b>● GPS activo</b> — compartiendo tu ubicación con el cliente';
-      if (ahora - ultimoEnvio < 4000) return; // máx 1 envío cada 4 s
-      ultimoEnvio = ahora;
-      updateDoc(doc(db, 'pedidos', id), {
-        deliveryLat: pos.coords.latitude,
-        deliveryLng: pos.coords.longitude,
-        deliveryTs: ahora
-      }).catch(e => console.error(e));
-    }, err => {
-      document.getElementById('gps').textContent = '⚠ Activá el permiso de ubicación (GPS) para este sitio';
-      console.error(err);
-    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
-  }
-
-  function detenerGPS() {
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    watchId = null; activoId = null;
-    try { localStorage.removeItem('aureo_entrega_activa'); } catch (e) {}
-    document.getElementById('gps').textContent = '';
-    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-  }
-
-  async function pedirPantalla() {
-    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
-  }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watchId !== null) pedirPantalla(); });
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, onSnapshot, doc, updateDoc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+const app=initializeApp({apiKey:"AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",authDomain:"aureo-app-3b6f8.firebaseapp.com",projectId:"aureo-app-3b6f8",storageBucket:"aureo-app-3b6f8.firebasestorage.app",messagingSenderId:"432222510175",appId:"1:432222510175:web:c2b5937ee0138c2df44fea"});
+const db=getFirestore(app),auth=getAuth(app),persistenceReady=setPersistence(auth,browserLocalPersistence);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>'$'+(Number(n)||0).toLocaleString('es-AR');
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600);};
+let pedidos=[],watchId=null,activoId=null,ultimoEnvio=0,wakeLock=null,unsubscribe=null;
+try{activoId=localStorage.getItem('aureo_entrega_activa_v2');}catch(e){}
+window.entrar=async()=>{
+ const email=document.getElementById('u').value.trim(),password=document.getElementById('p').value,error=document.getElementById('err');error.style.display='none';
+ try{await persistenceReady;await signInWithEmailAndPassword(auth,email,password);}
+ catch(e){console.error(e);error.textContent=e.code==='auth/invalid-credential'?'Correo o contraseña incorrectos':'No se pudo iniciar sesión. Revisá los datos y la conexión.';error.style.display='block';}
+};
+onAuthStateChanged(auth,async user=>{
+ if(unsubscribe){unsubscribe();unsubscribe=null;}
+ if(!user){document.getElementById('login').style.display='flex';document.getElementById('lista').innerHTML='<div class="empty">Iniciá sesión para ver tus entregas.</div>';detenerGPS();return;}
+ try{
+  const snap=await getDoc(doc(db,'repartidores',user.uid));
+  if(!snap.exists()||snap.data().activo!==true){await signOut(auth);const e=document.getElementById('err');e.textContent='Esta cuenta no está habilitada como repartidor. Contactá al administrador.';e.style.display='block';return;}
+  document.getElementById('login').style.display='none';escucharAsignados(user.uid);
+ }catch(e){console.error(e);const err=document.getElementById('err');err.textContent='No se pudo verificar tu autorización. Intentá nuevamente.';err.style.display='block';}
+});
+function escucharAsignados(uid){
+ const q=query(collection(db,'pedidos'),where('repartidorUid','==',uid));
+ unsubscribe=onSnapshot(q,snap=>{
+  pedidos=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.estado==='preparando'||p.estado==='en_camino').sort((a,b)=>(a.timestampMs||0)-(b.timestampMs||0));
+  const act=pedidos.find(p=>p.id===activoId&&p.estado==='en_camino');
+  if(act&&watchId===null)iniciarGPS(act);
+  if(!act&&activoId&&watchId!==null)detenerGPS();
+  render();
+ },err=>{console.error(err);document.getElementById('lista').textContent='No se pudieron cargar las entregas: '+(err.code||err.message);});
+}
+function render(){
+ const l=document.getElementById('lista');
+ if(!pedidos.length){l.innerHTML='<div class="empty">No tenés pedidos asignados listos para entregar.</div>';return;}
+ l.innerHTML=pedidos.map(p=>{
+  const enCamino=p.estado==='en_camino',items=Object.entries(p.items||{}).map(([k,v])=>esc(v)+'x '+esc(k)).join(' · ');
+  const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.direccion||'')+', Buenos Aires');
+  return '<div class="card '+(enCamino?'activo':'')+'"><div class="nombre">'+esc(p.nombre)+'</div><div class="dir">📍 '+esc(p.direccion)+'</div><div class="items">'+items+'</div><div class="tot">'+fmt(p.total)+'</div><button class="btn btn-map" onclick="window.open(\''+maps+'\',\'_blank\',\'noopener\')">Abrir en Google Maps</button>'+(enCamino?'<button class="btn btn-ok" onclick="entregar(\''+esc(p.id)+'\')">✔ Marcar entregado</button>':'<button class="btn btn-go" onclick="salir(\''+esc(p.id)+'\')">🛵 Salir a entregar</button>')+'</div>';
+ }).join('');
+}
+async function syncSeguimiento(p,changes){if(p.trackingToken)await updateDoc(doc(db,'seguimientos',p.trackingToken),{...changes,actualizadoMs:Date.now()});}
+window.salir=async id=>{
+ const p=pedidos.find(x=>x.id===id);if(!p)return;if(!navigator.geolocation){toast('Este celular no tiene GPS');return;}
+ try{await updateDoc(doc(db,'pedidos',id),{estado:'en_camino',salidaMs:Date.now()});try{await syncSeguimiento(p,{estado:'en_camino'});}catch(e){console.error('No se sincronizó el seguimiento',e);}iniciarGPS(p);toast('Entrega iniciada');}
+ catch(e){console.error(e);toast('No se pudo iniciar la entrega: '+(e.code||''));}
+};
+window.entregar=async id=>{
+ const p=pedidos.find(x=>x.id===id);if(!p)return;
+ try{await updateDoc(doc(db,'pedidos',id),{estado:'entregado',entregadoMs:Date.now()});try{await syncSeguimiento(p,{estado:'entregado'});}catch(e){console.error('No se sincronizó el seguimiento',e);}if(id===activoId)detenerGPS();toast('Pedido entregado');}
+ catch(e){console.error(e);toast('No se pudo actualizar el pedido');}
+};
+function iniciarGPS(p){
+ if(watchId!==null)navigator.geolocation.clearWatch(watchId);activoId=p.id;try{localStorage.setItem('aureo_entrega_activa_v2',p.id);}catch(e){}pedirPantalla();
+ watchId=navigator.geolocation.watchPosition(async pos=>{
+  const ahora=Date.now();document.getElementById('gps').innerHTML='<b>● GPS activo</b> — compartiendo ubicación del envío';if(ahora-ultimoEnvio<5000)return;ultimoEnvio=ahora;
+  const changes={deliveryLat:pos.coords.latitude,deliveryLng:pos.coords.longitude,deliveryTs:ahora};
+  try{await updateDoc(doc(db,'pedidos',p.id),changes);await syncSeguimiento(p,changes);}catch(e){console.error('Error enviando ubicación:',e);document.getElementById('gps').textContent='⚠ No se pudo actualizar la ubicación';}
+ },err=>{document.getElementById('gps').textContent='⚠ Activá el permiso de ubicación para este sitio';console.error(err);},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+function detenerGPS(){if(watchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;activoId=null;try{localStorage.removeItem('aureo_entrega_activa_v2');}catch(e){}document.getElementById('gps').textContent='';if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}}
+async function pedirPantalla(){try{if('wakeLock'in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watchId!==null)pedirPantalla();});
 </script>
 </body>
 </html>
