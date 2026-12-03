@@ -357,18 +357,7 @@ function mostrarToast(msg){
   clearTimeout(t._timer);
   t._timer=setTimeout(()=>t.classList.remove('show'),2500);
 }
-window.addEventListener('aureoAuthChanged', (event)=>{
-  const user=event.detail.user;
-  if(user){
-    document.getElementById('loginScreen').style.display='none';
-    document.getElementById('panel').style.display='block';
-    if(!unsubscribe) iniciarEscucha();
-  } else {
-    if(unsubscribe) { unsubscribe(); unsubscribe=null; }
-    document.getElementById('loginScreen').style.display='flex';
-    document.getElementById('panel').style.display='none';
-  }
-});
+
 </script>
 </body>
 </html>
