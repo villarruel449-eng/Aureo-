@@ -107,7 +107,7 @@ service cloud.firestore {
         ])
         && request.resource.data.pedidoId is string
         && request.resource.data.estado == 'nuevo'
-        && request.resource.data.timestampMs is int
+        && request.resource.data.timestampMs is number && request.resource.data.timestampMs % 1 == 0
         && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.trackingToken == token
         && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
         && (!('clienteLng' in request.resource.data) || (request.resource.data.clienteLng is number && request.resource.data.clienteLng >= -180 && request.resource.data.clienteLng <= 180));
