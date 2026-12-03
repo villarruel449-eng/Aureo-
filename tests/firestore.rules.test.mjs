@@ -62,10 +62,10 @@ beforeEach(async () => {
     await setDoc(doc(db, "repartidores/driver-2"), { activo: true });
     await setDoc(doc(db, "repartidores/driver-inactive"), { activo: false });
     await setDoc(doc(db, "franquicias/f1"), { nombre: "Franquicia de prueba" });
-    await setDoc(doc(db, "pedidos/assigned"), order({ repartidorUid: "driver-1" }));
+    await setDoc(doc(db, "pedidos/assigned"), order({ repartidorUid: "driver-1", estado: "preparando" }));
     await setDoc(doc(db, "pedidos/unassigned"), order({ trackingToken: "b".repeat(64) }));
     await setDoc(doc(db, "seguimientos", token), {
-      pedidoId: "assigned", estado: "nuevo", timestampMs: 1700000000000
+      pedidoId: "assigned", estado: "preparando", timestampMs: 1700000000000
     });
     await setDoc(doc(db, "seguimientos", "b".repeat(64)), {
       pedidoId: "unassigned", estado: "nuevo", timestampMs: 1700000000000
@@ -150,14 +150,22 @@ test("driver can query only assigned orders and cannot list all orders", async (
   await assertFails(getDoc(doc(db, "admins/admin-1")));
 });
 
-test("driver can update only assigned delivery status and GPS fields", async () => {
+test("driver can follow only valid delivery state transitions and update GPS", async () => {
   const db = env.authenticatedContext("driver-1").firestore();
+  await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
   await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), {
     estado: "en_camino", deliveryLat: -34.6, deliveryLng: -58.4, deliveryTs: 1700000001000
   }));
   await assertSucceeds(updateDoc(doc(db, "seguimientos", token), {
     estado: "en_camino", deliveryLat: -34.6, deliveryLng: -58.4,
     deliveryTs: 1700000001000, actualizadoMs: 1700000001000
+  }));
+  await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "preparando" }));
+  await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), {
+    estado: "entregado", entregadoMs: 1700000002000
+  }));
+  await assertSucceeds(updateDoc(doc(db, "seguimientos", token), {
+    estado: "entregado", actualizadoMs: 1700000002000
   }));
   await assertFails(updateDoc(doc(db, "pedidos/assigned"), { total: 1 }));
   await assertFails(updateDoc(doc(db, "pedidos/unassigned"), { estado: "en_camino" }));
