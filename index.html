@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, doc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -33,6 +33,15 @@
   window.firebaseAddDoc = addDoc;
   window.firebaseCollection = collection;
   window.firebaseServerTimestamp = serverTimestamp;
+  window.firebaseCreateOrder = async (pedidoData, seguimientoData) => {
+    const pedidoRef = doc(collection(db, 'pedidos'));
+    const seguimientoRef = doc(db, 'seguimientos', pedidoData.trackingToken);
+    const batch = writeBatch(db);
+    batch.set(pedidoRef, pedidoData);
+    batch.set(seguimientoRef, { ...seguimientoData, pedidoId: pedidoRef.id });
+    await batch.commit();
+    return pedidoRef.id;
+  };
   window.firebaseReady = true;
   window.dispatchEvent(new Event('firebaseReady'));
 </script>
@@ -294,10 +303,7 @@
       const ubic = await obtenerUbicacion();
       const token = crearTokenSeguimiento();
       const timestampMs = Date.now();
-      const pedidoRef = doc(collection(window.firebaseDB, 'pedidos'));
-      const seguimientoRef = doc(window.firebaseDB, 'seguimientos', token);
-      const batch = writeBatch(window.firebaseDB);
-      batch.set(pedidoRef, {
+      await window.firebaseCreateOrder({
         nombre: nombre.toUpperCase(),
         direccion: direccion.toUpperCase(),
         items: lista,
@@ -307,14 +313,11 @@
         timestamp: window.firebaseServerTimestamp(),
         timestampMs,
         ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
-      });
-      batch.set(seguimientoRef, {
-        pedidoId: pedidoRef.id,
+      }, {
         estado: 'nuevo',
         timestampMs,
         ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
       });
-      await batch.commit();
 
       const linkSeguir = new URL('seguimiento.html?token='+token, location.href).href;
       try{ localStorage.setItem('aureo_ultimo_pedido_v2', linkSeguir); }catch(e){}
