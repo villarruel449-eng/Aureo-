@@ -17,4 +17,5 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install --no-audit --no-fund
+      - run: npm run test:syntax
       - run: npm run test:rules
