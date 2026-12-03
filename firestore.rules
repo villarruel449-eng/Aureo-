@@ -19,39 +19,25 @@ service cloud.firestore {
           'Coca Cola', 'Fanta', 'Lima Limón', 'Café'
         ])
         && items.keys().size() > 0
-        && items.get('Burger', 0) is number && items.get('Burger', 0) % 1 == 0
-        && items.get('Burger', 0) >= 0 && items.get('Burger', 0) <= 20
-        && (!('Burger' in items) || items.get('Burger', 0) > 0)
-        && items.get('Pizza', 0) is number && items.get('Pizza', 0) % 1 == 0
-        && items.get('Pizza', 0) >= 0 && items.get('Pizza', 0) <= 20
-        && (!('Pizza' in items) || items.get('Pizza', 0) > 0)
-        && items.get('Donuts', 0) is number && items.get('Donuts', 0) % 1 == 0
-        && items.get('Donuts', 0) >= 0 && items.get('Donuts', 0) <= 20
-        && (!('Donuts' in items) || items.get('Donuts', 0) > 0)
-        && items.get('Papas Fritas', 0) is number && items.get('Papas Fritas', 0) % 1 == 0
-        && items.get('Papas Fritas', 0) >= 0 && items.get('Papas Fritas', 0) <= 20
-        && (!('Papas Fritas' in items) || items.get('Papas Fritas', 0) > 0)
-        && items.get('Coca Cola', 0) is number && items.get('Coca Cola', 0) % 1 == 0
-        && items.get('Coca Cola', 0) >= 0 && items.get('Coca Cola', 0) <= 20
-        && (!('Coca Cola' in items) || items.get('Coca Cola', 0) > 0)
-        && items.get('Fanta', 0) is number && items.get('Fanta', 0) % 1 == 0
-        && items.get('Fanta', 0) >= 0 && items.get('Fanta', 0) <= 20
-        && (!('Fanta' in items) || items.get('Fanta', 0) > 0)
-        && items.get('Lima Limón', 0) is number && items.get('Lima Limón', 0) % 1 == 0
-        && items.get('Lima Limón', 0) >= 0 && items.get('Lima Limón', 0) <= 20
-        && (!('Lima Limón' in items) || items.get('Lima Limón', 0) > 0)
-        && items.get('Café', 0) is number && items.get('Café', 0) % 1 == 0
-        && items.get('Café', 0) >= 0 && items.get('Café', 0) <= 20
-        && (!('Café' in items) || items.get('Café', 0) > 0)
+        && (!('Burger' in items) || (items.Burger is number && items.Burger % 1 == 0 && items.Burger > 0 && items.Burger <= 20))
+        && (!('Pizza' in items) || (items.Pizza is number && items.Pizza % 1 == 0 && items.Pizza > 0 && items.Pizza <= 20))
+        && (!('Donuts' in items) || (items.Donuts is number && items.Donuts % 1 == 0 && items.Donuts > 0 && items.Donuts <= 20))
+        && (!('Papas Fritas' in items) || (items['Papas Fritas'] is number && items['Papas Fritas'] % 1 == 0 && items['Papas Fritas'] > 0 && items['Papas Fritas'] <= 20))
+        && (!('Coca Cola' in items) || (items['Coca Cola'] is number && items['Coca Cola'] % 1 == 0 && items['Coca Cola'] > 0 && items['Coca Cola'] <= 20))
+        && (!('Fanta' in items) || (items.Fanta is number && items.Fanta % 1 == 0 && items.Fanta > 0 && items.Fanta <= 20))
+        && (!('Lima Limón' in items) || (items['Lima Limón'] is number && items['Lima Limón'] % 1 == 0 && items['Lima Limón'] > 0 && items['Lima Limón'] <= 20))
+        && (!('Café' in items) || (items['Café'] is number && items['Café'] % 1 == 0 && items['Café'] > 0 && items['Café'] <= 20))
+        && request.resource.data.total is number
+        && request.resource.data.total % 1 == 0
         && request.resource.data.total == (
-          items.get('Burger', 0) * 15000
-          + items.get('Pizza', 0) * 10000
-          + items.get('Donuts', 0) * 8000
-          + items.get('Papas Fritas', 0) * 5000
-          + items.get('Coca Cola', 0) * 4000
-          + items.get('Fanta', 0) * 4000
-          + items.get('Lima Limón', 0) * 4000
-          + items.get('Café', 0) * 5000
+          (('Burger' in items) ? items.Burger * 15000 : 0)
+          + (('Pizza' in items) ? items.Pizza * 10000 : 0)
+          + (('Donuts' in items) ? items.Donuts * 8000 : 0)
+          + (('Papas Fritas' in items) ? items['Papas Fritas'] * 5000 : 0)
+          + (('Coca Cola' in items) ? items['Coca Cola'] * 4000 : 0)
+          + (('Fanta' in items) ? items.Fanta * 4000 : 0)
+          + (('Lima Limón' in items) ? items['Lima Limón'] * 4000 : 0)
+          + (('Café' in items) ? items['Café'] * 5000 : 0)
         );
     }
 
