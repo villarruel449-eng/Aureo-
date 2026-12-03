@@ -1,0 +1,30 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+const pages = [
+  "index.html",
+  "admin.html",
+  "historial.html",
+  "franquicias.html",
+  "delivery.html",
+  "seguimiento.html"
+];
+
+test("all application JavaScript blocks parse without syntax errors", async () => {
+  for (const page of pages) {
+    const html = await readFile(new URL(`../${page}`, import.meta.url), "utf8");
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(match => match[1])
+      .filter(source => source.trim().length > 0);
+    assert.ok(scripts.length > 0, `${page} must contain JavaScript`);
+
+    for (let index = 0; index < scripts.length; index++) {
+      const source = scripts[index].replace(/^\s*import[\s\S]*?from\s*["'][^"']+["'];?\s*$/gm, "");
+      assert.doesNotThrow(
+        () => new Function(source),
+        `${page}: script block ${index + 1}`
+      );
+    }
+  }
+});
