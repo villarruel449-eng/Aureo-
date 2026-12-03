@@ -19,23 +19,39 @@ service cloud.firestore {
           'Coca Cola', 'Fanta', 'Lima Limón', 'Café'
         ])
         && items.keys().size() > 0
-        && (!('Burger' in items) || (items.Burger is int && items.Burger > 0 && items.Burger <= 20))
-        && (!('Pizza' in items) || (items.Pizza is int && items.Pizza > 0 && items.Pizza <= 20))
-        && (!('Donuts' in items) || (items.Donuts is int && items.Donuts > 0 && items.Donuts <= 20))
-        && (!('Papas Fritas' in items) || (items['Papas Fritas'] is int && items['Papas Fritas'] > 0 && items['Papas Fritas'] <= 20))
-        && (!('Coca Cola' in items) || (items['Coca Cola'] is int && items['Coca Cola'] > 0 && items['Coca Cola'] <= 20))
-        && (!('Fanta' in items) || (items.Fanta is int && items.Fanta > 0 && items.Fanta <= 20))
-        && (!('Lima Limón' in items) || (items['Lima Limón'] is int && items['Lima Limón'] > 0 && items['Lima Limón'] <= 20))
-        && (!('Café' in items) || (items['Café'] is int && items['Café'] > 0 && items['Café'] <= 20))
+        && items.get('Burger', 0) is int
+        && items.get('Burger', 0) >= 0 && items.get('Burger', 0) <= 20
+        && (!('Burger' in items) || items.get('Burger', 0) > 0)
+        && items.get('Pizza', 0) is int
+        && items.get('Pizza', 0) >= 0 && items.get('Pizza', 0) <= 20
+        && (!('Pizza' in items) || items.get('Pizza', 0) > 0)
+        && items.get('Donuts', 0) is int
+        && items.get('Donuts', 0) >= 0 && items.get('Donuts', 0) <= 20
+        && (!('Donuts' in items) || items.get('Donuts', 0) > 0)
+        && items.get('Papas Fritas', 0) is int
+        && items.get('Papas Fritas', 0) >= 0 && items.get('Papas Fritas', 0) <= 20
+        && (!('Papas Fritas' in items) || items.get('Papas Fritas', 0) > 0)
+        && items.get('Coca Cola', 0) is int
+        && items.get('Coca Cola', 0) >= 0 && items.get('Coca Cola', 0) <= 20
+        && (!('Coca Cola' in items) || items.get('Coca Cola', 0) > 0)
+        && items.get('Fanta', 0) is int
+        && items.get('Fanta', 0) >= 0 && items.get('Fanta', 0) <= 20
+        && (!('Fanta' in items) || items.get('Fanta', 0) > 0)
+        && items.get('Lima Limón', 0) is int
+        && items.get('Lima Limón', 0) >= 0 && items.get('Lima Limón', 0) <= 20
+        && (!('Lima Limón' in items) || items.get('Lima Limón', 0) > 0)
+        && items.get('Café', 0) is int
+        && items.get('Café', 0) >= 0 && items.get('Café', 0) <= 20
+        && (!('Café' in items) || items.get('Café', 0) > 0)
         && request.resource.data.total == (
-          (('Burger' in items) ? items.Burger * 15000 : 0)
-          + (('Pizza' in items) ? items.Pizza * 10000 : 0)
-          + (('Donuts' in items) ? items.Donuts * 8000 : 0)
-          + (('Papas Fritas' in items) ? items['Papas Fritas'] * 5000 : 0)
-          + (('Coca Cola' in items) ? items['Coca Cola'] * 4000 : 0)
-          + (('Fanta' in items) ? items.Fanta * 4000 : 0)
-          + (('Lima Limón' in items) ? items['Lima Limón'] * 4000 : 0)
-          + (('Café' in items) ? items['Café'] * 5000 : 0)
+          items.get('Burger', 0) * 15000
+          + items.get('Pizza', 0) * 10000
+          + items.get('Donuts', 0) * 8000
+          + items.get('Papas Fritas', 0) * 5000
+          + items.get('Coca Cola', 0) * 4000
+          + items.get('Fanta', 0) * 4000
+          + items.get('Lima Limón', 0) * 4000
+          + items.get('Café', 0) * 5000
         );
     }
 
@@ -107,8 +123,8 @@ service cloud.firestore {
         && request.resource.data.estado == 'nuevo'
         && request.resource.data.timestampMs is int
         && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.trackingToken == token
-        && (!('clienteLat' in request.resource.data) || request.resource.data.clienteLat is number)
-        && (!('clienteLng' in request.resource.data) || request.resource.data.clienteLng is number);
+        && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
+        && (!('clienteLng' in request.resource.data) || (request.resource.data.clienteLng is number && request.resource.data.clienteLng >= -180 && request.resource.data.clienteLng <= 180));
 
       allow update: if isAdmin()
         || (isDriver()
