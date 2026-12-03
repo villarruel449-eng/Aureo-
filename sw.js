@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aureo-cache-v7';
+const CACHE_NAME = 'aureo-cache-v8';
 const ASSETS = [
   './index.html',
   './admin.html',
