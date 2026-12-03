@@ -48,6 +48,8 @@ beforeEach(async () => {
     await setDoc(doc(db, "admins/admin-1"), { rol: "admin" });
     await setDoc(doc(db, "repartidores/driver-1"), { activo: true });
     await setDoc(doc(db, "repartidores/driver-2"), { activo: true });
+    await setDoc(doc(db, "repartidores/driver-inactive"), { activo: false });
+    await setDoc(doc(db, "franquicias/f1"), { nombre: "Franquicia de prueba" });
     await setDoc(doc(db, "pedidos/assigned"), order({ repartidorUid: "driver-1" }));
     await setDoc(doc(db, "pedidos/unassigned"), order({ trackingToken: "b".repeat(64) }));
     await setDoc(doc(db, "seguimientos", token), {
@@ -67,6 +69,8 @@ test("public users cannot read or list private orders", async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, "pedidos/assigned")));
   await assertFails(getDocs(collection(db, "pedidos")));
+  await assertFails(getDoc(doc(db, "franquicias/f1")));
+  await assertFails(getDoc(doc(db, "repartidores/driver-1")));
 });
 
 test("public users can read one unguessable tracking document but cannot list tracking", async () => {
@@ -97,6 +101,12 @@ test("customer cannot create orders with incorrect totals or out-of-range coordi
   await assertFails(setDoc(doc(db, "pedidos/orphan"), order({
     trackingToken: "e".repeat(64)
   })));
+  await assertFails(setDoc(doc(db, "pedidos/fractional"), order({
+    items: { Burger: 1.5 }, total: 22500, trackingToken: "f".repeat(64)
+  })));
+  await assertFails(setDoc(doc(db, "pedidos/unknown-product"), order({
+    items: { ProductoDesconocido: 1 }, total: 1, trackingToken: "1".repeat(64)
+  })));
 
 });
 
@@ -105,6 +115,8 @@ test("admin can list orders and access admin-only documents", async () => {
   const result = await assertSucceeds(getDocs(collection(db, "pedidos")));
   assert.equal(result.size, 2);
   await assertSucceeds(getDoc(doc(db, "repartidores/driver-1")));
+  await assertSucceeds(getDoc(doc(db, "franquicias/f1")));
+  await assertSucceeds(getDoc(doc(db, "admins/admin-1")));
 });
 
 test("driver can query only assigned orders and cannot list all orders", async () => {
@@ -115,6 +127,8 @@ test("driver can query only assigned orders and cannot list all orders", async (
   assert.deepEqual(assigned.docs.map(d => d.id), ["assigned"]);
   await assertFails(getDocs(collection(db, "pedidos")));
   await assertFails(getDoc(doc(db, "pedidos/unassigned")));
+  await assertFails(getDoc(doc(db, "franquicias/f1")));
+  await assertFails(getDoc(doc(db, "admins/admin-1")));
 });
 
 test("driver can update only assigned delivery status and GPS fields", async () => {
@@ -140,7 +154,20 @@ test("admin can assign a driver and synchronize tracking status", async () => {
   }));
 });
 
+test("tracking tokens must match the order and tracking document in the same batch", async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const pedidoRef = doc(collection(db, "pedidos"));
+  const batch = writeBatch(db);
+  batch.set(pedidoRef, order({ trackingToken: "f".repeat(64) }));
+  batch.set(doc(db, "seguimientos", "e".repeat(64)), {
+    pedidoId: pedidoRef.id, estado: "nuevo", timestampMs: 1700000000000
+  });
+  await assertFails(batch.commit());
+});
+
 test("inactive or unknown drivers cannot read assigned orders", async () => {
-  const db = env.authenticatedContext("driver-3").firestore();
-  await assertFails(getDocs(query(collection(db, "pedidos"), where("repartidorUid", "==", "driver-3"))));
+  for (const uid of ["driver-3", "driver-inactive"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(getDocs(query(collection(db, "pedidos"), where("repartidorUid", "==", uid))));
+  }
 });
