@@ -1,8 +1,8 @@
-name: Build Aureo APK
+name: Build Aureo Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/play-store]
     paths:
       - '.github/workflows/build-apk.yml'
       - 'android/**'
@@ -17,26 +17,62 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Install Android SDK components
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
         working-directory: android
-      - name: Upload APK
+
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Aureo-Android-APK
+          name: Aureo-Android-test-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare Play Store signing key
+        if: github.ref == 'refs/heads/release/play-store'
+        env:
+          AUREO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AUREO_UPLOAD_KEYSTORE_BASE64 }}
+          AUREO_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.AUREO_UPLOAD_KEYSTORE_PASSWORD }}
+          AUREO_UPLOAD_KEY_ALIAS: ${{ secrets.AUREO_UPLOAD_KEY_ALIAS }}
+          AUREO_UPLOAD_KEY_PASSWORD: ${{ secrets.AUREO_UPLOAD_KEY_PASSWORD }}
+        run: |
+          for name in AUREO_UPLOAD_KEYSTORE_BASE64 AUREO_UPLOAD_KEYSTORE_PASSWORD AUREO_UPLOAD_KEY_ALIAS AUREO_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Falta configurar el secreto ${name} en GitHub."
+              exit 1
+            fi
+          done
+          printf '%s' "$AUREO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/aureo-upload.jks
+          echo "AUREO_UPLOAD_KEYSTORE_PATH=$GITHUB_WORKSPACE/android/app/aureo-upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed Play Store bundle
+        if: github.ref == 'refs/heads/release/play-store'
+        run: gradle --no-daemon :app:bundleRelease
+        working-directory: android
+
+      - name: Upload Play Store AAB
+        if: github.ref == 'refs/heads/release/play-store'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aureo-Play-Store-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
