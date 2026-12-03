@@ -236,6 +236,7 @@
   }
 
   function sumar(item, precio, card){
+    if((lista[item]||0)>=20){ mostrarToast('Máximo 20 unidades por producto'); return; }
     lista[item]=(lista[item]||0)+1;
     total+=precio;
     const badge=document.getElementById('badge-'+item);
