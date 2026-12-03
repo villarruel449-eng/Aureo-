@@ -9,66 +9,74 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
 :root{--gold:#D4AF37;--gold-light:#F2D472;--bg:#0A0A0A;--surface:#141414;--border:rgba(212,175,55,.18);--text:#F0EAD6;--dim:#8A7A5A;--green:#4caf50}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{margin:0;padding:0;box-sizing:border-box}
 body{background:var(--bg);color:var(--text);font-family:Montserrat,sans-serif;min-height:100vh}
-header{padding:16px 20px;border-bottom:1px solid var(--border);text-align:center}
-.logo{font-family:'Playfair Display',serif;font-size:24px;font-weight:900;letter-spacing:6px}.logo span{color:var(--gold)}
-.sub{font-size:9px;letter-spacing:4px;color:var(--dim);text-transform:uppercase;margin-top:2px}
-main{max-width:520px;margin:0 auto;padding:16px 16px 40px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px}
-.estado-big{font-family:'Playfair Display',serif;font-size:22px;color:var(--gold);margin-bottom:4px}
-.estado-desc{font-size:12px;color:var(--dim)}
-.eta{margin-top:12px;font-size:13px}.eta b{color:var(--gold-light);font-size:20px;font-family:'Playfair Display',serif}
-.steps{display:flex;justify-content:space-between;margin-top:16px;position:relative}
-.steps:before{content:'';position:absolute;top:10px;left:8%;right:8%;height:2px;background:var(--border)}
-.step{position:relative;text-align:center;flex:1;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
-.step .dot{width:22px;height:22px;border-radius:50%;background:var(--bg);border:2px solid var(--border);margin:0 auto 6px;position:relative;z-index:1}
-.step.done .dot{background:var(--gold);border-color:var(--gold)}.step.done{color:var(--text)}.step.now .dot{box-shadow:0 0 0 5px rgba(212,175,55,.2)}
-#map{height:320px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;display:none;overflow:hidden;background:#171717}
-#map iframe{width:100%;height:100%;border:0}
-.map-link{display:none;text-align:center;padding:13px;border:1px solid var(--gold);border-radius:7px;color:var(--gold);text-decoration:none;font-size:11px;font-weight:600;letter-spacing:1px;margin-bottom:14px}
-.row{display:flex;justify-content:space-between;gap:14px;font-size:12px;color:var(--dim);padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}
-.row:last-child{border-bottom:none}.row span:last-child{color:var(--text);font-weight:600;text-align:right;overflow-wrap:anywhere}
-.total{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-family:'Playfair Display',serif;color:var(--gold);font-size:16px;font-weight:700}
-.msg{text-align:center;padding:60px 20px;color:var(--dim);font-size:13px}
-.live{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--dim);margin-bottom:10px}
+header{padding:18px 20px;border-bottom:1px solid var(--border);text-align:center}
+.logo{font-family:'Playfair Display',serif;font-size:25px;font-weight:900;letter-spacing:6px}.logo span{color:var(--gold)}
+.sub{font-size:9px;letter-spacing:4px;color:var(--dim);text-transform:uppercase;margin-top:3px}
+main{max-width:520px;margin:0 auto;padding:18px 16px 40px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:14px}
+.live{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:var(--dim);margin-bottom:12px}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--green);animation:p 1.4s infinite}
 @keyframes p{50%{opacity:.3}}
+.estado-big{font-family:'Playfair Display',serif;font-size:23px;color:var(--gold);margin-bottom:5px}
+.estado-desc{font-size:12px;color:var(--dim);line-height:1.6}
+.steps{display:flex;justify-content:space-between;margin-top:20px;position:relative;gap:4px}
+.steps:before{content:'';position:absolute;top:10px;left:8%;right:8%;height:2px;background:var(--border)}
+.step{position:relative;text-align:center;flex:1;font-size:9px;letter-spacing:.5px;text-transform:uppercase;color:var(--dim)}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--bg);border:2px solid var(--border);margin:0 auto 7px;position:relative;z-index:1}
+.step.done .dot{background:var(--gold);border-color:var(--gold)}.step.done{color:var(--text)}.step.now .dot{box-shadow:0 0 0 5px rgba(212,175,55,.2)}
+#map{height:310px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;display:none;overflow:hidden;background:#171717}
+#map iframe{width:100%;height:100%;border:0}
+.map-link{display:none;text-align:center;padding:14px;border:1px solid var(--gold);border-radius:7px;color:var(--gold);text-decoration:none;font-size:11px;font-weight:600;letter-spacing:1px;margin-bottom:14px}
+.eta{font-size:12px;color:var(--dim);margin-top:12px}.eta b{color:var(--gold-light);font-size:18px;font-family:'Playfair Display',serif}
+.msg{text-align:center;padding:64px 20px;color:var(--dim);font-size:13px;line-height:1.7}
+.privacy{font-size:10px;color:var(--dim);text-align:center;line-height:1.6;padding:8px 16px}
 </style>
 </head>
 <body>
 <header><div class="logo">AURE<span>O</span></div><div class="sub">Seguimiento de pedido</div></header>
-<main id="app"><div class="msg">Cargando tu pedido…</div></main>
+<main id="app"><div class="msg">Cargando el seguimiento…</div></main>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{getFirestore,doc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",authDomain:"aureo-app-3b6f8.firebaseapp.com",projectId:"aureo-app-3b6f8",storageBucket:"aureo-app-3b6f8.firebasestorage.app",messagingSenderId:"432222510175",appId:"1:432222510175:web:c2b5937ee0138c2df44fea"});
-const db=getFirestore(app),root=document.getElementById('app'),id=new URLSearchParams(location.search).get('id');
-const fmt=n=>'$'+(Number(n)||0).toLocaleString('es-AR');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const db=getFirestore(app),root=document.getElementById('app'),token=new URLSearchParams(location.search).get('token');
 const ESTADOS={nuevo:{t:'Pedido recibido',d:'Estamos confirmando tu pedido.',n:0},preparando:{t:'Preparando tu pedido',d:'Tu pedido se está cocinando.',n:1},en_camino:{t:'¡Tu pedido está en camino!',d:'El repartidor va hacia tu dirección.',n:2},entregado:{t:'Pedido entregado',d:'¡Que lo disfrutes!',n:3},cancelado:{t:'Pedido cancelado',d:'Comunicate con nosotros por WhatsApp.',n:-1}};
-if(!id){root.innerHTML='<div class="msg">Link inválido. Abrí el enlace que te llegó con tu pedido.</div>';}
+if(!token||!/^[a-f0-9]{64}$/.test(token)){root.innerHTML='<div class="msg">El enlace de seguimiento no es válido.<br>Usá el enlace que recibiste al realizar tu pedido.</div>';}
 else{
  let built=false,lastMapKey='';
- function build(){root.innerHTML=`<section class="card"><div class="live"><i></i> Actualización en vivo</div><div class="estado-big" id="eT"></div><div class="estado-desc" id="eD"></div><div class="eta" id="eta"></div><div class="steps" id="steps"></div></section><div id="map"></div><a class="map-link" id="mapLink" target="_blank" rel="noopener">ABRIR RUTA EN GOOGLE MAPS ↗</a><section class="card" id="detalle"></section>`;built=true;}
+ function build(){root.innerHTML='<section class="card"><div class="live"><i></i> Actualización en vivo</div><div class="estado-big" id="eT"></div><div class="estado-desc" id="eD"></div><div class="steps" id="steps"></div><div class="eta" id="eta"></div></section><div id="map"></div><a class="map-link" id="mapLink" target="_blank" rel="noopener">ABRIR RUTA EN GOOGLE MAPS ↗</a><div class="privacy">Este enlace muestra únicamente el estado del envío y la ubicación necesaria para el seguimiento.</div>';built=true;}
  function distance(a,b){const r=x=>x*Math.PI/180,R=6371,d1=r(b.lat-a.lat),d2=r(b.lng-a.lng),h=Math.sin(d1/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(d2/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
  function update(p){
-  const e=ESTADOS[p.estado]||ESTADOS.nuevo;document.getElementById('eT').textContent=e.t;document.getElementById('eD').textContent=e.d;
-  const names=['Recibido','Preparando','En camino','Entregado'];document.getElementById('steps').innerHTML=e.n<0?'':names.map((n,i)=>`<div class="step ${i<=e.n?'done':''} ${i===e.n?'now':''}"><div class="dot"></div>${n}</div>`).join('');
-  document.getElementById('detalle').innerHTML=`<div class="row"><span>Cliente</span><span>${esc(p.nombre)}</span></div><div class="row"><span>Dirección</span><span>${esc(p.direccion)}</span></div>`+Object.entries(p.items||{}).map(([k,v])=>`<div class="row"><span>${esc(v)}x</span><span>${esc(k)}</span></div>`).join('')+`<div class="total"><span>Total</span><span>${fmt(p.total)}</span></div>`;
-  const map=document.getElementById('map'),link=document.getElementById('mapLink'),valid=Number.isFinite(p.deliveryLat)&&Number.isFinite(p.deliveryLng),active=p.estado==='en_camino'&&valid;
-  if(!active){map.style.display='none';link.style.display='none';document.getElementById('eta').textContent=p.estado==='en_camino'?'Esperando señal GPS del repartidor…':'';lastMapKey='';return;}
+  const e=ESTADOS[p.estado]||ESTADOS.nuevo;
+  document.getElementById('eT').textContent=e.t;document.getElementById('eD').textContent=e.d;
+  const names=['Recibido','Preparando','En camino','Entregado'];
+  document.getElementById('steps').innerHTML=e.n<0?'':names.map((n,i)=>'<div class="step '+(i<=e.n?'done ':'')+(i===e.n?'now':'')+'"><div class="dot"></div>'+n+'</div>').join('');
+  const map=document.getElementById('map'),link=document.getElementById('mapLink');
+  const driver=Number.isFinite(p.deliveryLat)&&Number.isFinite(p.deliveryLng);
+  const customer=Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng);
+  if(p.estado!=='en_camino'||!driver){map.style.display='none';link.style.display='none';document.getElementById('eta').textContent=p.estado==='en_camino'?'Esperando señal GPS del repartidor…':'';lastMapKey='';return;}
   map.style.display='block';link.style.display='block';
   const origin=p.deliveryLat+','+p.deliveryLng;
-  const dest=Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng)?p.clienteLat+','+p.clienteLng:(p.direccion||'Buenos Aires, Argentina')+', Argentina';
-  const route='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(dest)+'&travelmode=driving';
-  link.href=route;
-  const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000),dest].join('|');
-  if(key!==lastMapKey){const q='https://maps.google.com/maps?saddr='+encodeURIComponent(origin)+'&daddr='+encodeURIComponent(dest)+'&output=embed';map.innerHTML='<iframe title="Ubicación y ruta del pedido en Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="'+q+'"></iframe>';lastMapKey=key;}
-  if(Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng)){const km=distance({lat:p.deliveryLat,lng:p.deliveryLng},{lat:p.clienteLat,lng:p.clienteLng});const mins=Math.max(1,Math.round(km/22*60));document.getElementById('eta').innerHTML=km<.08?'<b>¡Está llegando!</b>':`Distancia aproximada: <b>${km.toFixed(1)} km</b> · ${mins} min estimados`;}
-  else document.getElementById('eta').textContent='Seguí al repartidor en el mapa. La estimación depende de la ubicación disponible.';
+  const dest=customer?p.clienteLat+','+p.clienteLng:null;
+  if(dest){
+    const route='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(dest)+'&travelmode=driving';
+    link.href=route;
+    const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000),dest].join('|');
+    if(key!==lastMapKey){const q='https://maps.google.com/maps?saddr='+encodeURIComponent(origin)+'&daddr='+encodeURIComponent(dest)+'&output=embed';map.innerHTML='<iframe title="Ubicación del repartidor y ruta" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="'+q+'"></iframe>';lastMapKey=key;}
+    const km=distance({lat:p.deliveryLat,lng:p.deliveryLng},{lat:p.clienteLat,lng:p.clienteLng});
+    const mins=Math.max(1,Math.round(km/22*60));
+    document.getElementById('eta').innerHTML=km<.08?'<b>¡Está llegando!</b>':'Distancia aproximada: <b>'+km.toFixed(1)+' km</b> · '+mins+' min estimados';
+  }else{
+    map.style.display='none';link.style.display='none';
+    document.getElementById('eta').textContent='El repartidor está en camino. La ubicación de destino no está disponible para calcular la ruta.';
+  }
  }
- onSnapshot(doc(db,'pedidos',id),snap=>{if(!snap.exists()){root.innerHTML='<div class="msg">No encontramos este pedido.</div>';built=false;return;}if(!built)build();update(snap.data());},err=>{console.error(err);root.innerHTML='<div class="msg">No pudimos conectar. Revisá tu internet y recargá.</div>';built=false;});
+ onSnapshot(doc(db,'seguimientos',token),snap=>{
+  if(!snap.exists()){root.innerHTML='<div class="msg">Todavía no encontramos el seguimiento.<br>Esperá unos segundos y volvé a cargar el enlace.</div>';built=false;return;}
+  if(!built)build();update(snap.data());
+ },err=>{console.error(err);root.innerHTML='<div class="msg">No pudimos conectar con el seguimiento.<br>Revisá tu conexión e intentá nuevamente.</div>';built=false;});
 }
 </script>
 </body>
