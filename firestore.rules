@@ -88,7 +88,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'estado', 'salidaMs', 'entregadoMs', 'deliveryLat', 'deliveryLng', 'deliveryTs'
           ])
-          && request.resource.data.estado in ['preparando', 'en_camino', 'entregado']
+          && (
+            request.resource.data.estado == resource.data.estado
+            || (resource.data.estado == 'preparando' && request.resource.data.estado == 'en_camino')
+            || (resource.data.estado == 'en_camino' && request.resource.data.estado == 'entregado')
+          )
           && (!('deliveryLat' in request.resource.data) || (request.resource.data.deliveryLat is number && request.resource.data.deliveryLat >= -90 && request.resource.data.deliveryLat <= 90))
           && (!('deliveryLng' in request.resource.data) || (request.resource.data.deliveryLng is number && request.resource.data.deliveryLng >= -180 && request.resource.data.deliveryLng <= 180)));
       allow delete: if isAdmin();
@@ -118,7 +122,11 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'estado', 'deliveryLat', 'deliveryLng', 'deliveryTs', 'actualizadoMs'
           ])
-          && (request.resource.data.estado == resource.data.estado || request.resource.data.estado in ['en_camino', 'entregado'])
+          && (
+            request.resource.data.estado == resource.data.estado
+            || (resource.data.estado == 'preparando' && request.resource.data.estado == 'en_camino')
+            || (resource.data.estado == 'en_camino' && request.resource.data.estado == 'entregado')
+          )
           && (!('deliveryLat' in request.resource.data) || (request.resource.data.deliveryLat is number && request.resource.data.deliveryLat >= -90 && request.resource.data.deliveryLat <= 90))
           && (!('deliveryLng' in request.resource.data) || (request.resource.data.deliveryLng is number && request.resource.data.deliveryLng >= -180 && request.resource.data.deliveryLng <= 180)));
       allow delete: if isAdmin();
