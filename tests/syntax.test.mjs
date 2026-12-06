@@ -37,10 +37,13 @@ test("every web screen uses the shared Firebase staging configuration", async ()
   }
 });
 
-test("staging config fails closed until real web app settings are supplied", async () => {
+test("staging config contains the registered web app and rejects production", async () => {
   const config = await readFile(new URL("../firebase-config.js", import.meta.url), "utf8");
   assert.match(config, /projectId: "aureo-staging-52143"/);
-  assert.match(config, /PENDIENTE_CONFIGURAR_EN_FIREBASE/);
+  assert.match(config, /apiKey: "AIza/);
+  assert.match(config, /authDomain: "aureo-staging-52143\\.firebaseapp\\.com"/);
+  assert.match(config, /messagingSenderId: "84589951409"/);
+  assert.match(config, /appId: "1:84589951409:web:/);
   assert.match(config, /throw new Error/);
   assert.doesNotMatch(config, /aureo-app-3b6f8/);
 });
