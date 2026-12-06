@@ -13,6 +13,24 @@ android {
     namespace 'com.aureo.delivery'
     compileSdk 35
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    flavorDimensions += "environment"
+    productFlavors {
+        staging {
+            dimension "environment"
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+            buildConfigField "String", "AUREO_START_URL", '"https://raw.githack.com/villarruel449-eng/Aureo-/aureo/pruebas/index.html"'
+        }
+        production {
+            dimension "environment"
+            buildConfigField "String", "AUREO_START_URL", '"https://villarruel449-eng.github.io/Aureo-/"'
+        }
+    }
+
     defaultConfig {
         applicationId 'com.aureo.delivery'
         minSdk 23
