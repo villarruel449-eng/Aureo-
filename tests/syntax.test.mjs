@@ -13,17 +13,17 @@ const pages = [
 
 test("all application JavaScript blocks parse without syntax errors", async () => {
   for (const page of pages) {
-    const html = await readFile(new URL(`../${page}`, import.meta.url), "utf8");
-    const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+    const html = await readFile(new URL("../" + page, import.meta.url), "utf8");
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
       .map(match => match[1])
       .filter(source => source.trim().length > 0);
-    assert.ok(scripts.length > 0, `${page} must contain JavaScript`);
+    assert.ok(scripts.length > 0, page + " must contain JavaScript");
 
     for (let index = 0; index < scripts.length; index++) {
-      const source = scripts[index].replace(/^\\s*import[\\s\\S]*?from\\s*["'][^"']+["'];?\\s*$/gm, "");
+      const source = scripts[index].replace(/^\s*import[\s\S]*?from\s*["'][^"']+["'];?\s*$/gm, "");
       assert.doesNotThrow(
         () => new Function(source),
-        `${page}: script block ${index + 1}`
+        page + ": script block " + (index + 1)
       );
     }
   }
@@ -31,9 +31,9 @@ test("all application JavaScript blocks parse without syntax errors", async () =
 
 test("every web screen uses the shared Firebase staging configuration", async () => {
   for (const page of pages) {
-    const html = await readFile(new URL(`../${page}`, import.meta.url), "utf8");
-    assert.match(html, /firebase-config\\.js/, `${page} must import the shared config`);
-    assert.doesNotMatch(html, /aureo-app-3b6f8|AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w/, `${page} must not point to production`);
+    const html = await readFile(new URL("../" + page, import.meta.url), "utf8");
+    assert.match(html, /firebase-config\.js/, page + " must import the shared config");
+    assert.doesNotMatch(html, /aureo-app-3b6f8|AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w/, page + " must not point to production");
   }
 });
 
