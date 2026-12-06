@@ -83,6 +83,7 @@ test("public users cannot read or list private orders", async () => {
   await assertFails(getDocs(collection(db, "pedidos")));
   await assertFails(getDoc(doc(db, "franquicias/f1")));
   await assertFails(getDoc(doc(db, "repartidores/driver-1")));
+  await assertFails(getDoc(doc(db, "deliverySecrets/assigned")));
 });
 
 test("public users can read one unguessable tracking document but cannot list tracking", async () => {
@@ -176,6 +177,7 @@ test("driver can query only assigned orders and cannot list all orders", async (
 test("driver can follow only valid delivery state transitions and update GPS", async () => {
   const db = env.authenticatedContext("driver-1").firestore();
   await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
+  await assertFails(updateDoc(doc(db, "seguimientos", token), { estado: "entregado" }));
   await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), {
     estado: "en_camino", deliveryLat: -34.6, deliveryLng: -58.4, deliveryTs: 1700000001000
   }));
@@ -199,6 +201,7 @@ test("admin can assign a driver and synchronize tracking status", async () => {
   const db = env.authenticatedContext("admin-1").firestore();
   await assertSucceeds(updateDoc(doc(db, "pedidos/unassigned"), { repartidorUid: "driver-2" }));
   await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), { estado: "preparando" }));
+  await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
   await assertSucceeds(updateDoc(doc(db, "seguimientos", token), {
     estado: "preparando", actualizadoMs: 1700000002000
   }));
