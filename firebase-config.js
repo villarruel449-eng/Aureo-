@@ -1,13 +1,14 @@
 // Configuración exclusiva de la rama aureo/pruebas.
-// No completar con datos de producción. Copiar la configuración de la app web
-// creada dentro del proyecto Firebase aureo-staging-52143.
+// Estos valores pertenecen al proyecto Firebase STAGING aureo-staging-52143.
+// No reemplazar por credenciales del proyecto productivo.
 const STAGING_CONFIG = Object.freeze({
-  apiKey: "PENDIENTE_CONFIGURAR_EN_FIREBASE",
-  authDomain: "PENDIENTE_CONFIGURAR_EN_FIREBASE",
+  apiKey: "AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk",
+  authDomain: "aureo-staging-52143.firebaseapp.com",
   projectId: "aureo-staging-52143",
-  storageBucket: "PENDIENTE_CONFIGURAR_EN_FIREBASE",
-  messagingSenderId: "PENDIENTE_CONFIGURAR_EN_FIREBASE",
-  appId: "PENDIENTE_CONFIGURAR_EN_FIREBASE"
+  storageBucket: "aureo-staging-52143.firebasestorage.app",
+  messagingSenderId: "84589951409",
+  appId: "1:84589951409:web:d9671cdb32b98c5c23e590",
+  measurementId: "G-42D21ZY337"
 });
 
 export function getAureoFirebaseConfig() {
@@ -18,6 +19,10 @@ export function getAureoFirebaseConfig() {
   const missing = required.filter(key => !STAGING_CONFIG[key] || STAGING_CONFIG[key].startsWith("PENDIENTE_"));
   if (missing.length) {
     throw new Error("AUREO PRUEBAS: falta completar la configuración web de Firebase STAGING (" + missing.join(", ") + "). No se conectó a ninguna base de datos.");
+  }
+  if (!STAGING_CONFIG.authDomain.endsWith("aureo-staging-52143.firebaseapp.com") ||
+      !STAGING_CONFIG.storageBucket.startsWith("aureo-staging-52143.")) {
+    throw new Error("AUREO PRUEBAS: la configuración no corresponde al proyecto STAGING esperado.");
   }
   return { ...STAGING_CONFIG };
 }
