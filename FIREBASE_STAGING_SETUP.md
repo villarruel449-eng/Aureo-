@@ -6,7 +6,7 @@ Esta guía corresponde únicamente a la rama `aureo/pruebas`. La aplicación web
 
 - Proyecto de pruebas previsto: `aureo-staging-52143`.
 - Las seis pantallas web importan una única configuración desde `firebase-config.js`.
-- La configuración está deliberadamente incompleta: faltan los valores `apiKey`, `messagingSenderId` y `appId` de la aplicación web registrada dentro del proyecto STAGING.
+- La configuración está deliberadamente incompleta: faltan los valores `apiKey`, `authDomain`, `storageBucket`, `messagingSenderId` y `appId` de la aplicación web registrada dentro del proyecto STAGING.
 - Mientras falten esos valores, la función de configuración falla antes de inicializar Firebase. Esto es intencional: evita que una prueba termine escribiendo en producción.
 
 ## Completar cuando se tenga acceso a Firebase Console
@@ -14,7 +14,7 @@ Esta guía corresponde únicamente a la rama `aureo/pruebas`. La aplicación web
 1. Abrir el proyecto `aureo-staging-52143` (no `aureo-app-3b6f8`).
 2. En Configuración del proyecto > General, registrar o seleccionar una aplicación web.
 3. Copiar la configuración web que Firebase muestra para esa aplicación.
-4. En la rama `aureo/pruebas`, reemplazar únicamente los tres valores pendientes en `firebase-config.js`: `apiKey`, `messagingSenderId` y `appId`. Mantener `projectId` exactamente como `aureo-staging-52143`.
+4. En la rama `aureo/pruebas`, reemplazar únicamente los cinco valores pendientes en `firebase-config.js`: `apiKey`, `messagingSenderId` y `appId`. Mantener `projectId` exactamente como `aureo-staging-52143`.
 5. Verificar que `authDomain` y `storageBucket` correspondan también al proyecto STAGING.
 6. Ejecutar las pruebas automáticas antes de conectar o desplegar cualquier servicio.
 
@@ -30,3 +30,14 @@ La actividad Android actual carga la URL pública de GitHub Pages, que correspon
 - No cambiar el proyecto de producción.
 - No fusionar esta rama con `main` ni con `release/play-store`.
 - No publicar APK/AAB ni activar pagos reales.
+
+
+## APK Android de pruebas
+
+La rama `aureo/pruebas` genera una variante Android separada:
+- Paquete: `com.aureo.delivery.staging`.
+- URL de inicio: `https://raw.githack.com/villarruel449-eng/Aureo-/aureo/pruebas/index.html`.
+- La variante de producción conserva el paquete y URL de producción.
+- El workflow de GitHub Actions de esta rama construye únicamente el APK STAGING. No firma ni publica un paquete de producción.
+
+El APK STAGING no podrá operar con Firebase hasta completar los cinco valores de configuración web anteriores. Su objetivo es verificar que Android abra la rama de pruebas, sin confundirla con la aplicación pública.
