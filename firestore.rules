@@ -84,7 +84,7 @@ service cloud.firestore {
         && request.resource.data.direccion.size() > 0
         && request.resource.data.direccion.size() <= 300
         && request.resource.data.telefono is string
-        && request.resource.data.telefono.matches('^[0-9]{10,13}
+        && request.resource.data.telefono.matches('^[0-9]{10,13}$')
         && validInitialPayment()
         && request.resource.data.estado == 'nuevo'
         && request.resource.data.timestampMs is number
