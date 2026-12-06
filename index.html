@@ -158,6 +158,8 @@
   <div class="fields-section">
     <div class="field-label">Cliente</div>
     <input class="gold-input" id="nombre" type="text" placeholder="Nombre completo" autocomplete="off">
+    <div class="field-label">WhatsApp de contacto</div>
+    <input class="gold-input" id="telefono" type="tel" inputmode="numeric" placeholder="54911XXXXXXXX" autocomplete="tel">
     <div class="field-label">Dirección de entrega</div>
     <input class="gold-input" id="direccion" type="text" placeholder="Calle, número, piso..." autocomplete="off">
   </div>
@@ -297,6 +299,8 @@
     const direccion=document.getElementById('direccion').value.trim();
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
+    const telefono = document.getElementById('telefono').value.replace(/\D/g,'');
+    if(telefono.length<10||telefono.length>13){ mostrarToast('⚠ Ingresá un WhatsApp válido con código de área'); return; }
     if(total===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
     if(!window.firebaseReady){ mostrarToast('⚠ Conectando, esperá un segundo...'); return; }
 
@@ -314,6 +318,7 @@
       await window.firebaseCreateOrder({
         nombre: nombre.toUpperCase(),
         direccion: direccion.toUpperCase(),
+        telefono,
         items: lista,
         total: total,
         estado: 'nuevo',
@@ -336,11 +341,12 @@
 
       let resumen='';
       for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
-      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n💳 *Medio de pago:* ${document.getElementById('medioPago').selectedOptions[0].text}\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
+      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n📲 *WhatsApp:* ${telefono}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n💳 *Medio de pago:* ${document.getElementById('medioPago').selectedOptions[0].text}\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
 
       limpiarPedido();
       document.getElementById('nombre').value='';
       document.getElementById('direccion').value='';
+      document.getElementById('telefono').value='';
       mostrarToast('✦ ¡Pedido enviado con éxito!');
 
       window.location.href=`https://wa.me/5491130142476?text=${encodeURIComponent(ticket)}`;
