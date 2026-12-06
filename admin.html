@@ -12,12 +12,16 @@
   import { getAureoFirebaseConfig } from "./firebase-config.js";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = getAureoFirebaseConfig();
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
+  const functions = getFunctions(app);
+  const adminConfirmPaymentCall = httpsCallable(functions, "adminConfirmPayment");
+  const adminIssueDeliveryPinCall = httpsCallable(functions, "adminIssueDeliveryPin");
   const auth = getAuth(app);
   window.firebaseAuth = auth;
   // Esperar a que Firebase guarde la sesión antes de autenticar.
@@ -292,11 +296,16 @@ function renderTodo(){
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
         </div>
         <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
+        <div class="pedido-info-row"><span>Medio de pago</span><span>${escapeHtml(p.medioPago||'Sin dato')}</span></div>
+        <div class="pedido-info-row"><span>Estado del pago</span><span>${escapeHtml(p.estadoPago||'Sin verificar')}</span></div>
+        <div class="estado-btns">
+          ${p.estadoPago==='pendiente_pago'||p.estadoPago==='pago_en_revision'?'<button class="estado-btn" onclick="confirmarPago(\''+p.id+'\')">Verificar pago</button>':''}
+          ${p.estado==='en_camino'&&['pagado','cobrado'].includes(p.estadoPago)?'<button class="estado-btn" onclick="emitirPin(\''+p.id+'\')">Emitir PIN de entrega</button>':''}
+        </div>
         <div class="estado-btns">
           <button class="estado-btn btn-nuevo" onclick="cambiarEstado('${p.id}','nuevo')">Nuevo</button>
           <button class="estado-btn btn-preparando" onclick="cambiarEstado('${p.id}','preparando')">Preparando</button>
           <button class="estado-btn btn-en_camino" onclick="cambiarEstado('${p.id}','en_camino')">En camino</button>
-          <button class="estado-btn btn-entregado" onclick="cambiarEstado('${p.id}','entregado')">Entregado</button>
           <button class="estado-btn btn-cancelado" onclick="cambiarEstado('${p.id}','cancelado')">Cancelar</button>
           <button class="estado-btn" style="background:rgba(212,175,55,.12);color:var(--gold);border:1px solid var(--border)" onclick="asignarRepartidor('${p.id}')">${p.repartidorUid?'Cambiar repartidor':'Asignar repartidor'}</button>
         </div>
@@ -304,6 +313,25 @@ function renderTodo(){
     </div>`).join('');
 }
 
+async function confirmarPago(id){
+  const pedido=pedidosCache.find(p=>p.id===id);
+  if(!pedido)return;
+  const referencia=prompt('Ingresá la referencia de la operación verificada (comprobante/ID):');
+  if(referencia===null)return;
+  const provider=pedido.medioPago||'verificación manual';
+  try{
+    await adminConfirmPaymentCall({orderId:id,provider,reference:referencia});
+    mostrarToast('Pago verificado. Ahora podés emitir el PIN cuando el pedido esté en camino.');
+  }catch(err){console.error(err);mostrarToast(err.message||'No se pudo verificar el pago');}
+}
+async function emitirPin(id){
+  try{
+    const result=await adminIssueDeliveryPinCall({orderId:id});
+    alert('PIN DE ENTREGA PARA EL CLIENTE: '+result.data.pin+' - vence '+new Date(result.data.expiresAt).toLocaleString('es-AR')+'. Compartilo solo con el cliente.');
+  }catch(err){console.error(err);mostrarToast(err.message||'No se pudo emitir el PIN');}
+}
+window.confirmarPago=confirmarPago;
+window.emitirPin=emitirPin;
 async function asignarRepartidor(id){
   const actual=pedidosCache.find(p=>p.id===id);
   const uid=prompt('Ingresá el UID de Firebase Authentication del repartidor autorizado:',actual?.repartidorUid||'');
@@ -322,6 +350,7 @@ async function asignarRepartidor(id){
 }
 
 async function cambiarEstado(id, estado){
+  if(estado==='entregado'){mostrarToast('La entrega solo se confirma con el PIN del cliente desde la app del repartidor.');return;}
   try{
     const pedido = pedidosCache.find(p => p.id === id);
     await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',id), { estado });
