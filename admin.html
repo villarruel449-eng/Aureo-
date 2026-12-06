@@ -20,8 +20,8 @@
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const functions = getFunctions(app);
-  const adminConfirmPaymentCall = httpsCallable(functions, "adminConfirmPayment");
-  const adminIssueDeliveryPinCall = httpsCallable(functions, "adminIssueDeliveryPin");
+  window.firebaseAdminConfirmPayment = httpsCallable(functions, "adminConfirmPayment");
+  window.firebaseAdminIssueDeliveryPin = httpsCallable(functions, "adminIssueDeliveryPin");
   const auth = getAuth(app);
   window.firebaseAuth = auth;
   // Esperar a que Firebase guarde la sesión antes de autenticar.
@@ -321,7 +321,7 @@ async function confirmarPago(id){
   if(referencia===null)return;
   const provider=pedido.medioPago||'verificación manual';
   try{
-    await adminConfirmPaymentCall({orderId:id,provider,reference:referencia});
+    await window.firebaseAdminConfirmPayment({orderId:id,provider,reference:referencia});
     mostrarToast('Pago verificado. Ahora podés emitir el PIN cuando el pedido esté en camino.');
   }catch(err){console.error(err);mostrarToast(err.message||'No se pudo verificar el pago');}
 }
@@ -329,7 +329,7 @@ async function emitirPin(id){
   const pedido=pedidosCache.find(p=>p.id===id);
   const ventana=pedido?.telefono?window.open('about:blank','_blank'):null;
   try{
-    const result=await adminIssueDeliveryPinCall({orderId:id});
+    const result=await window.firebaseAdminIssueDeliveryPin({orderId:id});
     const pin=result.data.pin;
     const mensaje='AUREO: tu código para confirmar la recepción del pedido es '+pin+'. Tiene una validez de 2 horas. Compartilo únicamente al recibir tu pedido.';
     if(ventana&&pedido.telefono){ventana.location.href='https://wa.me/'+pedido.telefono+'?text='+encodeURIComponent(mensaje);}
