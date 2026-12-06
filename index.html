@@ -14,17 +14,11 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
+  import { getAureoFirebaseConfig } from "./firebase-config.js";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
-    authDomain: "aureo-app-3b6f8.firebaseapp.com",
-    projectId: "aureo-app-3b6f8",
-    storageBucket: "aureo-app-3b6f8.firebasestorage.app",
-    messagingSenderId: "432222510175",
-    appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
-  };
+  const firebaseConfig = getAureoFirebaseConfig();
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
