@@ -25,6 +25,7 @@ let env;
 const order = (overrides = {}) => ({
   nombre: "CLIENTE PRUEBA",
   direccion: "CALLE FALSA 123",
+  telefono: "5491122334455",
   items: { Burger: 2 },
   total: 30000,
   estado: "nuevo",
