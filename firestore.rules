@@ -145,6 +145,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /deliverySecrets/{orderId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
