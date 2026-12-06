@@ -29,3 +29,6 @@ jobs:
 
       - name: Verificar sintaxis y aislamiento de Firebase
         run: npm run test:syntax
+
+      - name: Verificar sintaxis de funciones seguras
+        run: node --check functions/index.js
