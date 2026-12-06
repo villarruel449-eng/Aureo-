@@ -202,6 +202,8 @@ test("admin can assign a driver and synchronize tracking status", async () => {
   await assertSucceeds(updateDoc(doc(db, "pedidos/unassigned"), { repartidorUid: "driver-2" }));
   await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), { estado: "preparando" }));
   await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
+  await assertFails(updateDoc(doc(db, "seguimientos", token), { estado: "entregado" }));
+  await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
   await assertSucceeds(updateDoc(doc(db, "seguimientos", token), {
     estado: "preparando", actualizadoMs: 1700000002000
   }));
