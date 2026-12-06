@@ -64,9 +64,12 @@
 import { getAureoFirebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, collection, onSnapshot, doc, updateDoc, getDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 const app=initializeApp(getAureoFirebaseConfig());
-const db=getFirestore(app),auth=getAuth(app),persistenceReady=setPersistence(auth,browserLocalPersistence);
+const db=getFirestore(app),auth=getAuth(app),functions=getFunctions(app),persistenceReady=setPersistence(auth,browserLocalPersistence);
+const confirmDeliveryPinCall=httpsCallable(functions,"confirmDeliveryPin");
+const registerCashCollectionCall=httpsCallable(functions,"registerCashCollection");
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>'$'+(Number(n)||0).toLocaleString('es-AR');
 const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600);};
@@ -103,7 +106,16 @@ function render(){
  l.innerHTML=pedidos.map(p=>{
   const enCamino=p.estado==='en_camino',items=Object.entries(p.items||{}).map(([k,v])=>esc(v)+'x '+esc(k)).join(' · ');
   const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.direccion||'')+', Buenos Aires');
-  return '<div class="card '+(enCamino?'activo':'')+'"><div class="nombre">'+esc(p.nombre)+'</div><div class="dir">📍 '+esc(p.direccion)+'</div><div class="items">'+items+'</div><div class="tot">'+fmt(p.total)+'</div><button class="btn btn-map" onclick="window.open(\''+maps+'\',\'_blank\',\'noopener\')">Abrir en Google Maps</button>'+(enCamino?'<button class="btn btn-ok" onclick="entregar(\''+esc(p.id)+'\')">✔ Marcar entregado</button>':'<button class="btn btn-go" onclick="salir(\''+esc(p.id)+'\')">🛵 Salir a entregar</button>')+'</div>';
+  const paymentLabel={pendiente_pago:'Pago pendiente',pago_en_revision:'Pago en revisión',pagado:'Pago confirmado',pago_rechazado:'Pago rechazado',pendiente_cobro_contraentrega:'Cobrar efectivo al entregar',cobrado:'Efectivo cobrado'}[p.estadoPago]||'Pago sin verificar';
+  let deliveryAction='';
+  if(enCamino && p.medioPago==='efectivo_contraentrega' && p.estadoPago==='pendiente_cobro_contraentrega'){
+    deliveryAction='<button class="btn btn-go" onclick="cobrarEfectivo(\''+esc(p.id)+'\')">💵 Registrar efectivo recibido</button>';
+  }else if(enCamino && ['pagado','cobrado'].includes(p.estadoPago)){
+    deliveryAction='<input id="pin-'+esc(p.id)+'" inputmode="numeric" maxlength="6" placeholder="PIN de 6 dígitos" style="width:100%;box-sizing:border-box;background:#171717;color:#fff;border:1px solid #806b32;border-radius:6px;padding:14px;margin:8px 0;text-align:center;letter-spacing:5px;font-size:18px"><button class="btn btn-ok" onclick="entregar(\''+esc(p.id)+'\')">✔ Confirmar entrega con PIN</button>';
+  }else if(enCamino){
+    deliveryAction='<div class="gps">La entrega queda pendiente hasta verificar el pago y emitir el PIN.</div>';
+  }
+  return '<div class="card '+(enCamino?'activo':'')+'"><div class="nombre">'+esc(p.nombre)+'</div><div class="dir">📍 '+esc(p.direccion)+'</div><div class="items">'+items+'</div><div class="tot">'+fmt(p.total)+'</div><div class="gps">'+paymentLabel+'</div><button class="btn btn-map" onclick="window.open(\''+maps+'\',\'_blank\',\'noopener\')">Abrir en Google Maps</button>'+(enCamino?deliveryAction:'<button class="btn btn-go" onclick="salir(\''+esc(p.id)+'\')">🛵 Salir a entregar</button>')+'</div>';
  }).join('');
 }
 async function syncSeguimiento(p,changes){if(p.trackingToken)await updateDoc(doc(db,'seguimientos',p.trackingToken),{...changes,actualizadoMs:Date.now()});}
@@ -112,10 +124,15 @@ window.salir=async id=>{
  try{await updateDoc(doc(db,'pedidos',id),{estado:'en_camino',salidaMs:Date.now()});try{await syncSeguimiento(p,{estado:'en_camino'});}catch(e){console.error('No se sincronizó el seguimiento',e);}iniciarGPS(p);toast('Entrega iniciada');}
  catch(e){console.error(e);toast('No se pudo iniciar la entrega: '+(e.code||''));}
 };
+window.cobrarEfectivo=async id=>{
+ try{await registerCashCollectionCall({orderId:id});toast('Efectivo registrado. Solicitá al administrador que emita el PIN para el cliente.');}
+ catch(e){console.error(e);toast(e.message||'No se pudo registrar el cobro');}
+};
 window.entregar=async id=>{
- const p=pedidos.find(x=>x.id===id);if(!p)return;
- try{await updateDoc(doc(db,'pedidos',id),{estado:'entregado',entregadoMs:Date.now()});try{await syncSeguimiento(p,{estado:'entregado'});}catch(e){console.error('No se sincronizó el seguimiento',e);}if(id===activoId)detenerGPS();toast('Pedido entregado');}
- catch(e){console.error(e);toast('No se pudo actualizar el pedido');}
+ const pin=document.getElementById('pin-'+id)?.value.trim()||'';
+ if(!/^\d{6}$/.test(pin)){toast('Ingresá el PIN de seis dígitos');return;}
+ try{await confirmDeliveryPinCall({orderId:id,pin});if(id===activoId)detenerGPS();toast('Entrega confirmada correctamente');}
+ catch(e){console.error(e);toast(e.message||'No se pudo validar el PIN');}
 };
 function iniciarGPS(p){
  if(watchId!==null)navigator.geolocation.clearWatch(watchId);activoId=p.id;try{localStorage.setItem('aureo_entrega_activa_v2',p.id);}catch(e){}pedirPantalla();
