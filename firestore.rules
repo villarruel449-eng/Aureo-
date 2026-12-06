@@ -129,7 +129,7 @@ service cloud.firestore {
         && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
         && (!('clienteLng' in request.resource.data) || (request.resource.data.clienteLng is number && request.resource.data.clienteLng >= -180 && request.resource.data.clienteLng <= 180));
 
-      allow update: if isAdmin()
+      allow update: if (isAdmin() && request.resource.data.estado != 'entregado')
         || (isDriver()
           && get(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId)).data.repartidorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
