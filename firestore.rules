@@ -74,7 +74,7 @@ service cloud.firestore {
           'timestamp', 'timestampMs', 'trackingToken', 'medioPago', 'estadoPago'
         ])
         && request.resource.data.keys().hasOnly([
-          'nombre', 'direccion', 'items', 'total', 'estado',
+          'nombre', 'direccion', 'telefono', 'items', 'total', 'estado',
           'timestamp', 'timestampMs', 'trackingToken', 'clienteLat', 'clienteLng', 'medioPago', 'estadoPago'
         ])
         && request.resource.data.nombre is string
