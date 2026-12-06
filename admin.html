@@ -267,7 +267,7 @@ function actualizarStats(){
   const hoy=new Date().toDateString();
   const pedidosHoy=pedidosCache.filter(p=>p.timestampMs && new Date(p.timestampMs).toDateString()===hoy);
   document.getElementById('statTotal').textContent=pedidosHoy.length;
-  document.getElementById('statFacturacion').textContent=formatPrice(pedidosHoy.reduce((s,p)=>s+(p.total||0),0));
+  document.getElementById('statFacturacion').textContent=formatPrice(pedidosHoy.filter(p=>['pagado','cobrado'].includes(p.estadoPago)).reduce((s,p)=>s+(p.total||0),0));
   document.getElementById('statPendientes').textContent=pedidosHoy.filter(p=>p.estado==='nuevo'||p.estado==='preparando'||p.estado==='en_camino').length;
   document.getElementById('statEntregados').textContent=pedidosHoy.filter(p=>p.estado==='entregado').length;
 }
