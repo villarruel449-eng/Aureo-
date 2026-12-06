@@ -22,6 +22,12 @@ jobs:
       - name: Descargar rama de pruebas
         uses: actions/checkout@v4
 
+      - name: Preparar Java para el emulador Firestore
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
@@ -32,3 +38,9 @@ jobs:
 
       - name: Verificar sintaxis de funciones seguras
         run: node --check functions/index.js
+
+      - name: Instalar dependencias de pruebas
+        run: npm install --no-audit --no-fund
+
+      - name: Ejecutar pruebas de reglas Firestore en emulador local
+        run: npm run test:rules
