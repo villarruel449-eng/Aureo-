@@ -162,6 +162,18 @@
     <input class="gold-input" id="direccion" type="text" placeholder="Calle, número, piso..." autocomplete="off">
   </div>
 
+  <div class="section-title"><span>Medio de pago</span></div>
+  <div style="margin:12px 0 22px">
+    <select class="gold-input" id="medioPago" aria-label="Medio de pago">
+      <option value="mercadopago">Mercado Pago</option>
+      <option value="tarjeta">Tarjeta de débito o crédito</option>
+      <option value="transferencia">Transferencia bancaria</option>
+      <option value="billetera">Otra billetera digital</option>
+      <option value="efectivo_contraentrega">Efectivo al recibir el pedido</option>
+    </select>
+    <div style="font-size:10px;color:#aaa;line-height:1.6;margin-top:8px">En esta etapa de pruebas, la selección registra el medio elegido. Los cobros digitales se habilitarán cuando se conecten y verifiquen las cuentas de pago.</div>
+  </div>
+
   <div class="section-title"><span>Comidas</span></div>
   <div class="products-grid">
     <div class="product-card" onclick="sumar('Burger', 15000, this)">
@@ -297,12 +309,16 @@
       const ubic = await obtenerUbicacion();
       const token = crearTokenSeguimiento();
       const timestampMs = Date.now();
+      const medioPago = document.getElementById('medioPago').value;
+      const estadoPago = medioPago === 'efectivo_contraentrega' ? 'pendiente_cobro_contraentrega' : 'pendiente_pago';
       await window.firebaseCreateOrder({
         nombre: nombre.toUpperCase(),
         direccion: direccion.toUpperCase(),
         items: lista,
         total: total,
         estado: 'nuevo',
+        medioPago,
+        estadoPago,
         trackingToken: token,
         timestamp: window.firebaseServerTimestamp(),
         timestampMs,
@@ -320,7 +336,7 @@
 
       let resumen='';
       for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
-      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
+      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n💳 *Medio de pago:* ${document.getElementById('medioPago').selectedOptions[0].text}\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
 
       limpiarPedido();
       document.getElementById('nombre').value='';
