@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test:rules": "firebase emulators:exec --only firestore --project demo-aureo \"node --test tests/firestore.rules.test.mjs\"",
-    "test:syntax": "node --test tests/syntax.test.mjs"
+    "test:syntax": "node --test tests/syntax.test.mjs",
+    "test:all": "npm run test:syntax && npm run test:rules",
+    "deploy:staging:functions": "firebase deploy --only functions --project aureo-staging-52143"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^3.0.3",
