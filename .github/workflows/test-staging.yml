@@ -1,0 +1,31 @@
+name: AUREO - pruebas aisladas
+
+on:
+  push:
+    branches:
+      - aureo/pruebas
+    paths:
+      - "*.html"
+      - "firebase-config.js"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/test-staging.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar rama de pruebas
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verificar sintaxis y aislamiento de Firebase
+        run: npm run test:syntax
