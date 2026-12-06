@@ -2,7 +2,7 @@ name: Build Aureo Android
 
 on:
   push:
-    branches: [main, release/play-store]
+    branches: [main, release/play-store, aureo/pruebas]
     paths:
       - '.github/workflows/build-apk.yml'
       - 'android/**'
@@ -34,15 +34,31 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Build staging APK
+        if: github.ref == 'refs/heads/aureo/pruebas'
+        run: gradle --no-daemon :app:assembleStagingDebug
         working-directory: android
 
-      - name: Upload test APK
+      - name: Upload staging APK
+        if: github.ref == 'refs/heads/aureo/pruebas'
         uses: actions/upload-artifact@v4
         with:
-          name: Aureo-Android-test-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Aureo-Android-STAGING-test-APK
+          path: android/app/build/outputs/apk/staging/debug/app-staging-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build production debug APK
+        if: github.ref != 'refs/heads/aureo/pruebas'
+        run: gradle --no-daemon :app:assembleProductionDebug
+        working-directory: android
+
+      - name: Upload production debug APK
+        if: github.ref != 'refs/heads/aureo/pruebas'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aureo-Android-production-debug-APK
+          path: android/app/build/outputs/apk/production/debug/app-production-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -65,7 +81,7 @@ jobs:
 
       - name: Build signed Play Store bundle
         if: github.ref == 'refs/heads/release/play-store'
-        run: gradle --no-daemon :app:bundleRelease
+        run: gradle --no-daemon :app:bundleProductionRelease
         working-directory: android
 
       - name: Upload Play Store AAB
@@ -73,6 +89,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Aureo-Play-Store-AAB
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          path: android/app/build/outputs/bundle/productionRelease/app-production-release.aab
           if-no-files-found: error
           retention-days: 30
