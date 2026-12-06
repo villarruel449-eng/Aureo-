@@ -1,44 +1,73 @@
-# AUREO — Plan de pruebas de Seguimiento Premium y confirmación de entrega
+# AUREO — Plan de trabajo desde el contexto actual
 
 Rama de trabajo: `aureo/pruebas`  
 Base: `release/play-store`
 
-## Objetivo
+## Criterio de trabajo
 
-Completar una experiencia de seguimiento para el cliente y exigir un código de un solo uso para confirmar cada entrega. Todo cambio se prueba aquí; no se publica automáticamente.
+El titular del proyecto actualmente está privado de su libertad. Por eso, priorizamos tareas que se puedan realizar remotamente desde GitHub y que no requieran trámites presenciales, cuentas bancarias, dispositivos físicos, acuerdos comerciales ni validaciones externas. El objetivo es dejar AUREO lo más preparado posible para que, al recuperar la libertad, solo resten los retoques operativos y las activaciones que necesariamente requieran su intervención.
 
-## Auditoría inicial (2026-12-06)
+No se publicará nada automáticamente. Todo avance se desarrolla y verifica en esta rama de prueba; producción queda intacta hasta aprobación expresa.
 
-- La tienda crea el pedido y el documento público de seguimiento en un batch.
-- El checkout actual no tiene integración de pagos ni un estado de pago verificado. El ticket se deriva a WhatsApp.
-- La página de seguimiento ya muestra estado y ubicación del repartidor, pero calcula minutos con distancia en línea recta y velocidad fija; no es ETA de ruta/ tráfico.
-- El mapa solo aparece si el documento de seguimiento contiene coordenadas del cliente y del repartidor.
-- La página del repartidor hoy permite marcar el pedido como entregado directamente, sin código.
-- Las reglas actuales permiten al repartidor asignado cambiar el estado a entregado. Esto debe cambiarse junto con la validación segura.
-- Los HTML de esta rama todavía inicializan Firebase con el proyecto de producción `aureo-app-3b6f8`. Por eso no se debe usar esta rama para pedidos de prueba hasta cambiar la configuración a staging y verificar las reglas/autenticación de staging.
+## Pagos: todos los medios
 
-## Diseño funcional aprobado para implementar
+Diseñar una capa de pagos extensible, sin casarse con un único proveedor:
 
-1. El pedido se crea como pendiente de pago.
-2. El código de entrega no se crea ni se muestra hasta que un administrador o proveedor de pagos confirme el pago.
-3. El código será aleatorio, de seis dígitos, de un solo uso y almacenado como hash en el servidor.
-4. El cliente lo verá únicamente en su seguimiento privado después de la confirmación del pago.
-5. El repartidor ingresará el código en su panel al entregar.
-6. Una función de servidor validará el código, el repartidor asignado, el estado del pedido y los intentos; solo entonces marcará pedido y seguimiento como entregados.
-7. El enlace público de seguimiento nunca expondrá el código, su hash ni datos privados del pedido.
-8. Se registrarán fecha/hora de confirmación y el repartidor que completó la entrega.
-9. El seguimiento mostrará progreso y ubicación en vivo; la ruta/ETA avanzada solo se anunciará como estimada cuando haya un servicio de rutas configurado.
+- Mercado Pago: checkout/link y confirmación automática mediante webhook cuando se habilite la cuenta.
+- Transferencia bancaria: instrucciones y referencia de pago; conciliación/confirmación por administrador al principio, automatizable si el banco/proveedor lo permite.
+- Tarjetas de débito y crédito: mediante proveedor habilitado (por ejemplo, Mercado Pago u otro adquirente disponible).
+- Efectivo al recibir: el repartidor registra el cobro; el cliente confirma recepción con su código de entrega.
+- Billeteras y otros medios locales: sumar mediante proveedores compatibles sin rehacer el flujo de pedidos.
 
-## Condiciones técnicas antes de habilitar pruebas
+Estados separados y explícitos: `pendiente_pago`, `pago_en_revision`, `pagado`, `pago_rechazado`, `pendiente_cobro_contraentrega`, `cobrado`. No confiar en una pantalla de retorno del proveedor como prueba de pago; para pagos digitales debe existir confirmación verificable del servidor/webhook o confirmación manual administrativa auditada.
 
-- Separar configuración de Firebase de prueba y producción en todos los HTML y Android WebView.
-- Confirmar que Authentication, Firestore y las reglas estén configurados en el proyecto staging.
-- Añadir Firebase Cloud Functions (o backend equivalente) para crear y validar códigos de forma confiable.
-- Definir cómo se confirma el pago: integración automática con proveedor o confirmación manual del administrador.
-- Añadir pruebas automatizadas para código correcto, incorrecto, expirado/reutilizado, intentos excesivos, repartidor no asignado y transición de estado inválida.
+## Código de confirmación de entrega
 
-## Seguridad y publicación
+- Código aleatorio de 6 dígitos, único por pedido, de un solo uso y con vencimiento.
+- Nunca incluir código ni hash en el documento público de seguimiento.
+- Para pagos digitales, emitir/habilitar el código solo después de confirmar el pago.
+- Para efectivo contraentrega, el repartidor registra primero que recibió el dinero y el sistema habilita la confirmación final; el cliente dicta el código para cerrar la entrega.
+- El repartidor no puede leer el código desde su panel.
+- Validación en backend (Cloud Functions o servidor), no en JavaScript del navegador.
+- Verificar pedido, repartidor asignado, estado válido, expiración y límite de intentos. Registrar fecha/hora y UID del repartidor.
+- El repartidor no podrá marcar `entregado` directamente desde Firestore.
 
-- No desplegar reglas, funciones ni sitio público desde esta rama.
-- No hacer merge a `main` ni publicar APK/AAB hasta completar pruebas y aprobación expresa.
-- La versión de producción conserva sus datos y configuración hasta la publicación coordinada.
+## Seguimiento Premium
+
+- Estados visibles: recibido, confirmado, preparando, listo, en camino y entregado.
+- Posición del repartidor en vivo durante el trayecto y hora de última actualización.
+- Mapa solo cuando existan coordenadas válidas del cliente y repartidor.
+- Ruta y ETA avanzada solo después de configurar y probar un proveedor de mapas/rutas. No prometer tráfico en vivo si no está implementado.
+- El token del enlace es una credencial privada: no exponer nombre, dirección completa, importes ni datos de pago.
+
+## Auditoría técnica inicial
+
+- El checkout actual crea pedido y seguimiento y envía ticket por WhatsApp; no tiene integración de pagos ni verificación de pago.
+- El checkout puede solicitar ubicación del cliente, pero si no la obtiene el mapa de ruta no aparece.
+- La página de seguimiento estima minutos con distancia en línea recta y velocidad fija, no ruta real.
+- El panel de repartidor hoy permite marcar entregado sin código.
+- Las reglas actuales permiten que el repartidor asignado cambie el estado a entregado; esto debe cerrarse al incorporar backend.
+- Los HTML revisados todavía usan Firebase de producción `aureo-app-3b6f8`. Antes de probar pedidos hay que separar toda la configuración a staging `aureo-staging-52143`, incluidas tienda, admin, historial, franquicias, seguimiento y delivery.
+- Android WebView actualmente carga GitHub Pages de producción. La app Android de prueba debe apuntar a un preview de prueba o a los assets empaquetados de la rama de pruebas; nunca a producción por accidente.
+
+## Trabajo que sí se puede adelantar ahora
+
+1. Separar configuraciones de prueba y producción de manera explícita, sin publicar reglas ni modificar datos reales.
+2. Diseñar el modelo de datos de pedidos, pagos, estados y auditoría.
+3. Preparar backend y reglas para confirmación de pago y código de entrega.
+4. Implementar la interfaz del cliente, repartidor y administrador.
+5. Agregar pruebas automatizadas: pago confirmado/no confirmado, código correcto/incorrecto, vencido/reutilizado, intentos excesivos, repartidor no asignado y transiciones inválidas.
+6. Preparar documentación paso a paso para activar proveedores de pago, claves restringidas de mapas, cuentas y publicación cuando sea posible.
+
+## Tareas que quedan para cuando el titular pueda intervenir desde fuera
+
+- Abrir/validar cuentas comerciales y de cobro, completar KYC y vincular cuenta bancaria.
+- Aportar credenciales privadas de proveedores (guardadas como secretos, nunca en el repositorio).
+- Verificar medios de pago reales y hacer una transacción de prueba con autorización.
+- Probar GPS/mapas en teléfonos reales y la operación con repartidores.
+- Definir cuenta receptora, política de devoluciones, comprobantes y datos fiscales/comerciales.
+- Aprobar expresamente el paso a producción y la publicación en Play Store.
+
+## Regla de seguridad
+
+No desplegar reglas, funciones ni sitio público desde esta rama. No hacer merge a `main`, no publicar APK/AAB y no modificar Firebase de producción sin pruebas completas y aprobación expresa.
