@@ -38,9 +38,10 @@ main{max-width:520px;margin:0 auto;padding:18px 16px 40px}
 <header><div class="logo">AURE<span>O</span></div><div class="sub">Seguimiento de pedido</div></header>
 <main id="app"><div class="msg">Cargando el seguimiento…</div></main>
 <script type="module">
+import{getAureoFirebaseConfig}from"./firebase-config.js";
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import{getFirestore,doc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const app=initializeApp({apiKey:"AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",authDomain:"aureo-app-3b6f8.firebaseapp.com",projectId:"aureo-app-3b6f8",storageBucket:"aureo-app-3b6f8.firebasestorage.app",messagingSenderId:"432222510175",appId:"1:432222510175:web:c2b5937ee0138c2df44fea"});
+const app=initializeApp(getAureoFirebaseConfig());
 const db=getFirestore(app),root=document.getElementById('app'),token=new URLSearchParams(location.search).get('token');
 const ESTADOS={nuevo:{t:'Pedido recibido',d:'Estamos confirmando tu pedido.',n:0},preparando:{t:'Preparando tu pedido',d:'Tu pedido se está cocinando.',n:1},en_camino:{t:'¡Tu pedido está en camino!',d:'El repartidor va hacia tu dirección.',n:2},entregado:{t:'Pedido entregado',d:'¡Que lo disfrutes!',n:3},cancelado:{t:'Pedido cancelado',d:'Comunicate con nosotros por WhatsApp.',n:-1}};
 if(!token||!/^[a-f0-9]{64}$/.test(token)){root.innerHTML='<div class="msg">El enlace de seguimiento no es válido.<br>Usá el enlace que recibiste al realizar tu pedido.</div>';}
