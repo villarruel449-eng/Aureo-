@@ -300,7 +300,7 @@
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
     const telefono = document.getElementById('telefono').value.replace(/\D/g,'');
-    if(telefono.length<10||telefono.length>13){ mostrarToast('⚠ Ingresá un WhatsApp válido con código de área'); return; }
+    if(!/^549[0-9]{10}$/.test(telefono)){ mostrarToast('⚠ Ingresá un WhatsApp válido con código de área'); return; }
     if(total===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
     if(!window.firebaseReady){ mostrarToast('⚠ Conectando, esperá un segundo...'); return; }
 
