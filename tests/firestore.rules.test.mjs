@@ -178,6 +178,7 @@ test("driver can query only assigned orders and cannot list all orders", async (
   await assertFails(getDoc(doc(db, "pedidos/unassigned")));
   await assertFails(getDoc(doc(db, "franquicias/f1")));
   await assertFails(getDoc(doc(db, "admins/admin-1")));
+  await assertFails(getDoc(doc(db, "deliverySecrets/assigned")));
 });
 
 test("driver can follow only valid delivery state transitions and update GPS", async () => {
