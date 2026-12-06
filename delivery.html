@@ -115,7 +115,7 @@ function render(){
   }else if(enCamino){
     deliveryAction='<div class="gps">La entrega queda pendiente hasta verificar el pago y emitir el PIN.</div>';
   }
-  return '<div class="card '+(enCamino?'activo':'')+'"><div class="nombre">'+esc(p.nombre)+'</div><div class="dir">📍 '+esc(p.direccion)+'</div><div class="items">'+items+'</div><div class="tot">'+fmt(p.total)+'</div><div class="gps">'+paymentLabel+'</div><button class="btn btn-map" onclick="window.open(\''+maps+'\',\'_blank\',\'noopener\')">Abrir en Google Maps</button>'+(enCamino?deliveryAction:'<button class="btn btn-go" onclick="salir(\''+esc(p.id)+'\')">🛵 Salir a entregar</button>')+'</div>';
+  return '<div class="card '+(enCamino?'activo':'')+'"><div class="nombre">'+esc(p.nombre)+'</div><div class="dir">📍 '+esc(p.direccion)+'</div><div class="gps"><a href="https://wa.me/'+esc(p.telefono||'')+'" target="_blank" rel="noopener">Contactar cliente por WhatsApp</a></div><div class="items">'+items+'</div><div class="tot">'+fmt(p.total)+'</div><div class="gps">'+paymentLabel+'</div><button class="btn btn-map" onclick="window.open(\''+maps+'\',\'_blank\',\'noopener\')">Abrir en Google Maps</button>'+(enCamino?deliveryAction:'<button class="btn btn-go" onclick="salir(\''+esc(p.id)+'\')">🛵 Salir a entregar</button>')+'</div>';
  }).join('');
 }
 async function syncSeguimiento(p,changes){if(p.trackingToken)await updateDoc(doc(db,'seguimientos',p.trackingToken),{...changes,actualizadoMs:Date.now()});}
