@@ -96,7 +96,7 @@ service cloud.firestore {
       // El cliente no puede leer pedidos privados. El repartidor solo ve los asignados.
       allow get: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
       allow list: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
-      allow update: if isAdmin()
+      allow update: if (isAdmin() && request.resource.data.estado != 'entregado')
         || (isDriver()
           && resource.data.repartidorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
