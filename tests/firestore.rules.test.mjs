@@ -111,6 +111,9 @@ test("customer cannot create invalid totals, coordinates, quantities, products o
   const badTotalToken = "0".repeat(64);
   await assertRejectedOrderBatch(db, order({ total: 1, trackingToken: badTotalToken }), badTotalToken);
 
+  const invalidPhoneToken = '8'.repeat(64);
+  await assertRejectedOrderBatch(db, order({ telefono: '123', trackingToken: invalidPhoneToken }), invalidPhoneToken);
+
   const invalidPaymentToken = '6'.repeat(64);
   await assertRejectedOrderBatch(db, order({ medioPago: 'bitcoin', trackingToken: invalidPaymentToken }), invalidPaymentToken);
   const inconsistentPaymentToken = '7'.repeat(64);
