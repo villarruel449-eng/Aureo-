@@ -11,6 +11,19 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
     }
 
+    function validInitialPayment() {
+      return request.resource.data.medioPago in [
+          'mercadopago', 'tarjeta', 'transferencia', 'billetera',
+          'efectivo_contraentrega'
+        ]
+        && (
+          (request.resource.data.medioPago == 'efectivo_contraentrega'
+            && request.resource.data.estadoPago == 'pendiente_cobro_contraentrega')
+          || (request.resource.data.medioPago != 'efectivo_contraentrega'
+            && request.resource.data.estadoPago == 'pendiente_pago')
+        );
+    }
+
     function validItemsAndTotal() {
       let items = request.resource.data.items;
       let expectedTotal =
@@ -58,11 +71,11 @@ service cloud.firestore {
     match /pedidos/{pedidoId} {
       allow create: if request.resource.data.keys().hasAll([
           'nombre', 'direccion', 'items', 'total', 'estado',
-          'timestamp', 'timestampMs', 'trackingToken'
+          'timestamp', 'timestampMs', 'trackingToken', 'medioPago', 'estadoPago'
         ])
         && request.resource.data.keys().hasOnly([
           'nombre', 'direccion', 'items', 'total', 'estado',
-          'timestamp', 'timestampMs', 'trackingToken', 'clienteLat', 'clienteLng'
+          'timestamp', 'timestampMs', 'trackingToken', 'clienteLat', 'clienteLng', 'medioPago', 'estadoPago'
         ])
         && request.resource.data.nombre is string
         && request.resource.data.nombre.size() > 0
@@ -71,6 +84,7 @@ service cloud.firestore {
         && request.resource.data.direccion.size() > 0
         && request.resource.data.direccion.size() <= 300
         && validItemsAndTotal()
+        && validInitialPayment()
         && request.resource.data.estado == 'nuevo'
         && request.resource.data.timestampMs is number
         && request.resource.data.timestampMs > 0
@@ -91,7 +105,6 @@ service cloud.firestore {
           && (
             request.resource.data.estado == resource.data.estado
             || (resource.data.estado == 'preparando' && request.resource.data.estado == 'en_camino')
-            || (resource.data.estado == 'en_camino' && request.resource.data.estado == 'entregado')
           )
           && (!('deliveryLat' in request.resource.data) || (request.resource.data.deliveryLat is number && request.resource.data.deliveryLat >= -90 && request.resource.data.deliveryLat <= 90))
           && (!('deliveryLng' in request.resource.data) || (request.resource.data.deliveryLng is number && request.resource.data.deliveryLng >= -180 && request.resource.data.deliveryLng <= 180)));
@@ -125,7 +138,6 @@ service cloud.firestore {
           && (
             request.resource.data.estado == resource.data.estado
             || (resource.data.estado == 'preparando' && request.resource.data.estado == 'en_camino')
-            || (resource.data.estado == 'en_camino' && request.resource.data.estado == 'entregado')
           )
           && (!('deliveryLat' in request.resource.data) || (request.resource.data.deliveryLat is number && request.resource.data.deliveryLat >= -90 && request.resource.data.deliveryLat <= 90))
           && (!('deliveryLng' in request.resource.data) || (request.resource.data.deliveryLng is number && request.resource.data.deliveryLng >= -180 && request.resource.data.deliveryLng <= 180)));
