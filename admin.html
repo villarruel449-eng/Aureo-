@@ -292,6 +292,7 @@ function renderTodo(){
       <div class="pedido-body">
         <div class="pedido-info-row"><span>Cliente</span><span>${escapeHtml(p.nombre||'')}</span></div>
         <div class="pedido-info-row"><span>Dirección</span><span>${escapeHtml(p.direccion||'')}</span></div>
+        <div class="pedido-info-row"><span>WhatsApp</span><span>${p.telefono?`<a href="https://wa.me/${escapeHtml(p.telefono)}" target="_blank" rel="noopener" style="color:var(--gold)">Contactar cliente</a>`:'Sin dato'}</span></div>
         <div style="margin:10px 0">
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${escapeHtml(qty)}x</span><span>${escapeHtml(item)}</span></div>`).join(''):''}
         </div>
@@ -325,10 +326,15 @@ async function confirmarPago(id){
   }catch(err){console.error(err);mostrarToast(err.message||'No se pudo verificar el pago');}
 }
 async function emitirPin(id){
+  const pedido=pedidosCache.find(p=>p.id===id);
+  const ventana=pedido?.telefono?window.open('about:blank','_blank'):null;
   try{
     const result=await adminIssueDeliveryPinCall({orderId:id});
-    alert('PIN DE ENTREGA PARA EL CLIENTE: '+result.data.pin+' - vence '+new Date(result.data.expiresAt).toLocaleString('es-AR')+'. Compartilo solo con el cliente.');
-  }catch(err){console.error(err);mostrarToast(err.message||'No se pudo emitir el PIN');}
+    const pin=result.data.pin;
+    const mensaje='AUREO: tu código para confirmar la recepción del pedido es '+pin+'. Tiene una validez de 2 horas. Compartilo únicamente al recibir tu pedido.';
+    if(ventana&&pedido.telefono){ventana.location.href='https://wa.me/'+pedido.telefono+'?text='+encodeURIComponent(mensaje);}
+    else{if(ventana)ventana.close();alert('PIN PARA EL CLIENTE: '+pin+' - vence '+new Date(result.data.expiresAt).toLocaleString('es-AR')+'. Compartilo únicamente con el cliente.');}
+  }catch(err){if(ventana)ventana.close();console.error(err);mostrarToast(err.message||'No se pudo emitir el PIN');}
 }
 window.confirmarPago=confirmarPago;
 window.emitirPin=emitirPin;
