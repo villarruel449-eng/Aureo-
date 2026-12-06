@@ -6,10 +6,14 @@ Esta guía corresponde únicamente a la rama `aureo/pruebas`. La aplicación web
 
 - Proyecto de pruebas previsto: `aureo-staging-52143`.
 - Las seis pantallas web importan una única configuración desde `firebase-config.js`.
-- La configuración está deliberadamente incompleta: faltan los valores `apiKey`, `authDomain`, `storageBucket`, `messagingSenderId` y `appId` de la aplicación web registrada dentro del proyecto STAGING.
-- Mientras falten esos valores, la función de configuración falla antes de inicializar Firebase. Esto es intencional: evita que una prueba termine escribiendo en producción.
+- La configuración web de STAGING ya está cargada en `firebase-config.js` con los valores de la aplicación web `aureo-staging-52143`.
+- La función de configuración valida que el proyecto y los dominios correspondan a STAGING antes de inicializar Firebase. Esto evita que una prueba termine escribiendo en producción.
 
-## Completar cuando se tenga acceso a Firebase Console
+## Configuración aplicada
+
+Se completaron `apiKey`, `authDomain`, `storageBucket`, `messagingSenderId`, `appId` y `measurementId` con los valores web de `aureo-staging-52143` recuperados de la configuración previamente compartida. No se utilizó ninguna credencial de producción.
+
+## Procedimiento de referencia (si se recrea la app web)
 
 1. Abrir el proyecto `aureo-staging-52143` (no `aureo-app-3b6f8`).
 2. En Configuración del proyecto > General, registrar o seleccionar una aplicación web.
