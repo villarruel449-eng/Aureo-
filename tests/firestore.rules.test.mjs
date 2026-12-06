@@ -29,6 +29,8 @@ const order = (overrides = {}) => ({
   items: { Burger: 2 },
   total: 30000,
   estado: "nuevo",
+  medioPago: "mercadopago",
+  estadoPago: "pendiente_pago",
   trackingToken: token,
   timestamp: new Date(),
   timestampMs: 1700000000000,
@@ -190,10 +192,10 @@ test("driver can follow only valid delivery state transitions and update GPS", a
     deliveryTs: 1700000001000, actualizadoMs: 1700000001000
   }));
   await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "preparando" }));
-  await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), {
+  await assertFails(updateDoc(doc(db, "pedidos/assigned"), {
     estado: "entregado", entregadoMs: 1700000002000
   }));
-  await assertSucceeds(updateDoc(doc(db, "seguimientos", token), {
+  await assertFails(updateDoc(doc(db, "seguimientos", token), {
     estado: "entregado", actualizadoMs: 1700000002000
   }));
   await assertFails(updateDoc(doc(db, "pedidos/assigned"), { total: 1 }));
@@ -207,7 +209,6 @@ test("admin can assign a driver and synchronize tracking status", async () => {
   await assertSucceeds(updateDoc(doc(db, "pedidos/assigned"), { estado: "preparando" }));
   await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
   await assertFails(updateDoc(doc(db, "seguimientos", token), { estado: "entregado" }));
-  await assertFails(updateDoc(doc(db, "pedidos/assigned"), { estado: "entregado" }));
   await assertSucceeds(updateDoc(doc(db, "seguimientos", token), {
     estado: "preparando", actualizadoMs: 1700000002000
   }));
