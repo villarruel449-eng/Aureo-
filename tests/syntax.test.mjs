@@ -41,7 +41,7 @@ test("staging config contains the registered web app and rejects production", as
   const config = await readFile(new URL("../firebase-config.js", import.meta.url), "utf8");
   assert.match(config, /projectId: "aureo-staging-52143"/);
   assert.match(config, /apiKey: "AIza/);
-  assert.match(config, /authDomain: "aureo-staging-52143\\.firebaseapp\\.com"/);
+  assert.ok(config.includes('authDomain: "aureo-staging-52143.firebaseapp.com"'));
   assert.match(config, /messagingSenderId: "84589951409"/);
   assert.match(config, /appId: "1:84589951409:web:/);
   assert.match(config, /throw new Error/);
