@@ -60,7 +60,9 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
-    await setDoc(doc(db, "admins/admin-1"), { rol: "admin" });
+    await setDoc(doc(db, "admins/admin-1"), { role: "admin", activo: true });
+    await setDoc(doc(db, "admins/admin-wrong-role"), { role: "usuario", activo: true });
+    await setDoc(doc(db, "admins/admin-inactive"), { role: "admin", activo: false });
     await setDoc(doc(db, "repartidores/driver-1"), { activo: true });
     await setDoc(doc(db, "repartidores/driver-2"), { activo: true });
     await setDoc(doc(db, "repartidores/driver-inactive"), { activo: false });
@@ -159,13 +161,18 @@ test("customer cannot create invalid totals, coordinates, quantities, products o
   })));
 });
 
-test("admin can list orders and access admin-only documents", async () => {
+test("only active users with role admin can list orders and access admin-only documents", async () => {
   const db = env.authenticatedContext("admin-1").firestore();
   const result = await assertSucceeds(getDocs(collection(db, "pedidos")));
   assert.equal(result.size, 2);
   await assertSucceeds(getDoc(doc(db, "repartidores/driver-1")));
   await assertSucceeds(getDoc(doc(db, "franquicias/f1")));
   await assertSucceeds(getDoc(doc(db, "admins/admin-1")));
+  for (const uid of ["admin-wrong-role", "admin-inactive"]) {
+    const restrictedDb = env.authenticatedContext(uid).firestore();
+    await assertFails(getDocs(collection(restrictedDb, "pedidos")));
+    await assertFails(getDoc(doc(restrictedDb, "franquicias/f1")));
+  }
 });
 
 test("driver can query only assigned orders and cannot list all orders", async () => {
