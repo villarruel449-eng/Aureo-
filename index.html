@@ -310,7 +310,9 @@
     btn.textContent='Enviando...';
 
     try{
-      const ubic = await obtenerUbicacion();
+      const resultadoUbicacion = await obtenerUbicacion();
+      const ubic = resultadoUbicacion.ubicacion;
+      if(!ubic) alert('AUREO no pudo obtener tu ubicación.\n\n' + resultadoUbicacion.motivo + '\n\nEl pedido podrá enviarse, pero el mapa no tendrá tu punto de entrega.');
       const token = crearTokenSeguimiento();
       const timestampMs = Date.now();
       const medioPago = document.getElementById('medioPago').value;
@@ -363,14 +365,29 @@
 
   function obtenerUbicacion(){
     return new Promise(res=>{
-      if(!('geolocation' in navigator)) return res(null);
+      if(!('geolocation' in navigator)){
+        return res({ubicacion:null, motivo:'Este dispositivo o navegador no ofrece geolocalización.'});
+      }
       let listo=false;
       const fin=v=>{ if(!listo){ listo=true; res(v); } };
-      setTimeout(()=>fin(null),4000);
+      const temporizador=setTimeout(()=>fin({
+        ubicacion:null,
+        motivo:'La ubicación tardó demasiado. Activá el GPS y volvé a intentar.'
+      }),12000);
       navigator.geolocation.getCurrentPosition(
-        p=>fin({lat:p.coords.latitude,lng:p.coords.longitude}),
-        ()=>fin(null),
-        {enableHighAccuracy:true,timeout:3500,maximumAge:300000}
+        p=>{
+          clearTimeout(temporizador);
+          fin({ubicacion:{lat:p.coords.latitude,lng:p.coords.longitude},motivo:''});
+        },
+        err=>{
+          clearTimeout(temporizador);
+          let motivo='No se pudo obtener la ubicación.';
+          if(err.code===1) motivo='Permiso de ubicación denegado. Habilitá Ubicación para AUREO en Ajustes del teléfono.';
+          if(err.code===2) motivo='No hay señal de ubicación. Activá el GPS/Ubicación del teléfono y probá nuevamente.';
+          if(err.code===3) motivo='Se agotó el tiempo para obtener la ubicación. Activá el GPS y probá nuevamente.';
+          fin({ubicacion:null,motivo});
+        },
+        {enableHighAccuracy:true,timeout:11000,maximumAge:0}
       );
     });
   }
