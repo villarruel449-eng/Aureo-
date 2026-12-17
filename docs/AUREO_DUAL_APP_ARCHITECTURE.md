@@ -93,3 +93,26 @@ El usuario proporcionó la configuración de la aplicación web del proyecto de 
 - Analytics measurement ID: `G-42D21ZY337`
 
 La configuración fue recibida, pero aún no está conectada a las páginas ni a las variantes Android. La clave web no se copia a este documento. La configuración de producción existente en `index.html` y `seguimiento.html` permanece sin cambios. El siguiente paso es crear rutas/páginas de staging aisladas y variantes de compilación que seleccionen explícitamente el proyecto correcto, y validar pedidos/autenticación/seguimiento en staging antes de cualquier cambio en producción.
+
+
+## Primer corte implementado: páginas web aisladas de STAGING
+
+Se añadieron dos archivos nuevos en la rama de trabajo:
+
+- `index-staging.html`: copia del flujo de pedidos, configurada exclusivamente con el proyecto `aureo-staging-52143`.
+- `seguimiento-staging.html`: copia del seguimiento, configurada exclusivamente con el mismo proyecto STAGING.
+- Los enlaces generados desde la página de pedidos STAGING apuntan a `seguimiento-staging.html`.
+- Se muestra una franja visible "ENTORNO DE PRUEBAS · STAGING".
+- Se omitió el registro del service worker en la página STAGING para evitar que el caché PWA compartido interfiera con la versión de producción.
+- `index.html` y `seguimiento.html` de producción no se modificaron.
+
+## Revisión de reglas versionadas
+
+El archivo `firestore.rules` de esta rama permite crear pedidos nuevos sin iniciar sesión, y permite leer un documento individual de pedido por su ID; reserva listar/actualizar/eliminar pedidos a administradores. Esto es compatible con el flujo básico de pedido y seguimiento de prueba, siempre que esas reglas estén instaladas en el proyecto STAGING. No se desplegaron reglas ni se verificó todavía la configuración activa de reglas en Firebase Console.
+
+## URLs de archivos en la rama de desarrollo
+
+- `https://github.com/villarruel449-eng/Aureo-/blob/feature/aureo-dual-app-foundation/index-staging.html`
+- `https://github.com/villarruel449-eng/Aureo-/blob/feature/aureo-dual-app-foundation/seguimiento-staging.html`
+
+Estas son vistas de código en GitHub, no enlaces de ejecución de GitHub Pages. La publicación web de esta rama y las pruebas reales contra Firebase STAGING siguen pendientes. No se modificó `main` ni producción.
