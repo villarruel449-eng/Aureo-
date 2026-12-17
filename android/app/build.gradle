@@ -23,7 +23,7 @@ android {
             dimension "environment"
             applicationIdSuffix ".staging"
             versionNameSuffix "-staging"
-            buildConfigField "String", "AUREO_START_URL", '"https://raw.githack.com/villarruel449-eng/Aureo-/aureo/pruebas/index.html"'
+            buildConfigField "String", "AUREO_START_URL", '"https://raw.githack.com/villarruel449-eng/Aureo-/aureo/pruebas/index.html?appbuild=13"'
         }
         production {
             dimension "environment"
@@ -35,8 +35,8 @@ android {
         applicationId 'com.aureo.delivery'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
 
     signingConfigs {
