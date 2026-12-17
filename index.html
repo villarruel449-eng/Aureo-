@@ -237,6 +237,7 @@
   <div class="footer-line">AUREO — Calidad que se siente</div>
 </main>
 
+<div id="gpsDiagnostic" style="position:fixed;left:12px;right:12px;bottom:12px;z-index:1000;background:#171717;border:1px solid #D4AF37;border-radius:8px;padding:12px 14px;color:#F0EAD6;font:12px/1.5 Montserrat,sans-serif;box-shadow:0 4px 24px #000;display:none"><div style="color:#D4AF37;font-weight:700;letter-spacing:1px;margin-bottom:4px">DIAGNÓSTICO GPS AUREO</div><div id="gpsDiagnosticText">Esperando una prueba de ubicación.</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -310,9 +311,14 @@
     btn.textContent='Enviando...';
 
     try{
+      mostrarDiagnosticoGPS('Solicitando ubicación al teléfono…');
       const resultadoUbicacion = await obtenerUbicacion();
       const ubic = resultadoUbicacion.ubicacion;
-      if(!ubic) alert('AUREO no pudo obtener tu ubicación.\n\n' + resultadoUbicacion.motivo + '\n\nEl pedido podrá enviarse, pero el mapa no tendrá tu punto de entrega.');
+      if(ubic){
+        mostrarDiagnosticoGPS('GPS OK. Coordenadas recibidas: ' + ubic.lat.toFixed(6) + ', ' + ubic.lng.toFixed(6) + '. Guardando pedido…');
+      }else{
+        mostrarDiagnosticoGPS('GPS SIN COORDENADAS: ' + resultadoUbicacion.motivo + ' El pedido seguirá sin ubicación.');
+      }
       const token = crearTokenSeguimiento();
       const timestampMs = Date.now();
       const medioPago = document.getElementById('medioPago').value;
@@ -336,6 +342,9 @@
         ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
       });
 
+      mostrarDiagnosticoGPS(ubic
+        ? 'FIREBASE OK: pedido guardado con clienteLat y clienteLng. Coordenadas: ' + ubic.lat.toFixed(6) + ', ' + ubic.lng.toFixed(6)
+        : 'FIREBASE OK: pedido guardado, pero SIN clienteLat/clienteLng porque el teléfono no entregó GPS.');
       const linkSeguir = new URL('seguimiento.html?token='+token, location.href).href;
       try{ localStorage.setItem('aureo_ultimo_pedido_v2', linkSeguir); }catch(e){}
 
@@ -361,6 +370,12 @@
     enviando=false;
     btn.disabled=false;
     btn.textContent='Enviar pedido';
+  }
+
+  function mostrarDiagnosticoGPS(mensaje){
+    const panel=document.getElementById('gpsDiagnostic');
+    const texto=document.getElementById('gpsDiagnosticText');
+    if(panel && texto){ texto.textContent=mensaje; panel.style.display='block'; }
   }
 
   function obtenerUbicacion(){
