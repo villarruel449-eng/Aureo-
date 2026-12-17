@@ -52,32 +52,61 @@ const app=initializeApp({
  appId:"1:84589951409:web:d9671cdb32b98c5c23e590",
  measurementId:"G-42D21ZY337"
 });
-const db=getFirestore(app),root=document.getElementById('app'),id=new URLSearchParams(location.search).get('id');
-const fmt=n=>'$'+(Number(n)||0).toLocaleString('es-AR');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ESTADOS={nuevo:{t:'Pedido recibido',d:'Estamos confirmando tu pedido.',n:0},preparando:{t:'Preparando tu pedido',d:'Tu pedido se está cocinando.',n:1},en_camino:{t:'¡Tu pedido está en camino!',d:'El repartidor va hacia tu dirección.',n:2},entregado:{t:'Pedido entregado',d:'¡Que lo disfrutes!',n:3},cancelado:{t:'Pedido cancelado',d:'Comunicate con nosotros por WhatsApp.',n:-1}};
-if(!id){root.innerHTML='<div class="msg">Link inválido. Abrí el enlace que te llegó con tu pedido.</div>';}
-else{
+const db=getFirestore(app),root=document.getElementById('app'),token=new URLSearchParams(location.search).get('token');
+const ESTADOS={nuevo:{t:'Pedido recibido',d:'Estamos confirmando tu pedido.',n:0},preparando:{t:'Preparando tu pedido',d:'Tu pedido se está cocinando.',n:1},en_camino:{t:'¡Tu pedido está en camino!',d:'El repartidor va hacia tu ubicación.',n:2},entregado:{t:'Pedido entregado',d:'¡Que lo disfrutes!',n:3},cancelado:{t:'Pedido cancelado',d:'Comunicate con nosotros.',n:-1}};
+if(!token||! /^[a-f0-9]{64}$/.test(token)){
+ root.innerHTML='<div class="msg">Código de seguimiento inválido. Abrí el enlace privado de tu pedido.</div>';
+}else{
  let built=false,lastMapKey='';
- function build(){root.innerHTML=`<section class="card"><div class="live"><i></i> Actualización en vivo</div><div class="estado-big" id="eT"></div><div class="estado-desc" id="eD"></div><div class="eta" id="eta"></div><div class="steps" id="steps"></div></section><div id="map"></div><a class="map-link" id="mapLink" target="_blank" rel="noopener">ABRIR RUTA EN GOOGLE MAPS ↗</a><section class="card" id="detalle"></section>`;built=true;}
+ function build(){
+  root.innerHTML=`<section class="card"><div class="live"><i></i> Actualización privada en vivo</div><div class="estado-big" id="eT"></div><div class="estado-desc" id="eD"></div><div class="eta" id="eta"></div><div class="steps" id="steps"></div></section><div id="map"></div><a class="map-link" id="mapLink" target="_blank" rel="noopener">ABRIR UBICACIÓN EN GOOGLE MAPS ↗</a><section class="card"><div class="estado-big" style="font-size:16px">Tu pedido AUREO</div><div class="estado-desc">Este enlace privado muestra únicamente el estado y la ubicación compartida para tu entrega.</div></section>`;
+  built=true;
+ }
  function distance(a,b){const r=x=>x*Math.PI/180,R=6371,d1=r(b.lat-a.lat),d2=r(b.lng-a.lng),h=Math.sin(d1/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(d2/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
  function update(p){
-  const e=ESTADOS[p.estado]||ESTADOS.nuevo;document.getElementById('eT').textContent=e.t;document.getElementById('eD').textContent=e.d;
-  const names=['Recibido','Preparando','En camino','Entregado'];document.getElementById('steps').innerHTML=e.n<0?'':names.map((n,i)=>`<div class="step ${i<=e.n?'done':''} ${i===e.n?'now':''}"><div class="dot"></div>${n}</div>`).join('');
-  document.getElementById('detalle').innerHTML=`<div class="row"><span>Cliente</span><span>${esc(p.nombre)}</span></div><div class="row"><span>Dirección</span><span>${esc(p.direccion)}</span></div>`+Object.entries(p.items||{}).map(([k,v])=>`<div class="row"><span>${esc(v)}x</span><span>${esc(k)}</span></div>`).join('')+`<div class="total"><span>Total</span><span>${fmt(p.total)}</span></div>`;
-  const map=document.getElementById('map'),link=document.getElementById('mapLink'),valid=Number.isFinite(p.deliveryLat)&&Number.isFinite(p.deliveryLng),active=p.estado==='en_camino'&&valid;
-  if(!active){map.style.display='none';link.style.display='none';document.getElementById('eta').textContent=p.estado==='en_camino'?'Esperando señal GPS del repartidor…':'';lastMapKey='';return;}
-  map.style.display='block';link.style.display='block';
+  const e=ESTADOS[p.estado]||ESTADOS.nuevo;
+  document.getElementById('eT').textContent=e.t;
+  document.getElementById('eD').textContent=e.d;
+  const names=['Recibido','Preparando','En camino','Entregado'];
+  document.getElementById('steps').innerHTML=e.n<0?'':names.map((n,i)=>`<div class="step ${i<=e.n?'done':''} ${i===e.n?'now':''}"><div class="dot"></div>${n}</div>`).join('');
+  const map=document.getElementById('map'),link=document.getElementById('mapLink');
+  const driver=Number.isFinite(p.deliveryLat)&&Number.isFinite(p.deliveryLng);
+  const client=Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng);
+  if(p.estado!=='en_camino'||!driver){
+   map.style.display='none';link.style.display='none';lastMapKey='';
+   document.getElementById('eta').textContent=p.estado==='en_camino'?'Esperando señal GPS del repartidor…':'La ubicación del repartidor aparecerá cuando comience el viaje.';
+   return;
+  }
+  map.style.display='block';
   const origin=p.deliveryLat+','+p.deliveryLng;
-  const dest=Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng)?p.clienteLat+','+p.clienteLng:(p.direccion||'Buenos Aires, Argentina')+', Argentina';
-  const route='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(dest)+'&travelmode=driving';
-  link.href=route;
-  const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000),dest].join('|');
-  if(key!==lastMapKey){const q='https://maps.google.com/maps?saddr='+encodeURIComponent(origin)+'&daddr='+encodeURIComponent(dest)+'&output=embed';map.innerHTML='<iframe title="Ubicación y ruta del pedido en Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="'+q+'"></iframe>';lastMapKey=key;}
-  if(Number.isFinite(p.clienteLat)&&Number.isFinite(p.clienteLng)){const km=distance({lat:p.deliveryLat,lng:p.deliveryLng},{lat:p.clienteLat,lng:p.clienteLng});const mins=Math.max(1,Math.round(km/22*60));document.getElementById('eta').innerHTML=km<.08?'<b>¡Está llegando!</b>':`Distancia aproximada: <b>${km.toFixed(1)} km</b> · ${mins} min estimados`;}
-  else document.getElementById('eta').textContent='Seguí al repartidor en el mapa. La estimación depende de la ubicación disponible.';
+  if(client){
+   const dest=p.clienteLat+','+p.clienteLng;
+   link.style.display='block';
+   link.href='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(dest)+'&travelmode=driving';
+   const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000),dest].join('|');
+   if(key!==lastMapKey){
+    const q='https://maps.google.com/maps?saddr='+encodeURIComponent(origin)+'&daddr='+encodeURIComponent(dest)+'&output=embed';
+    map.innerHTML='<iframe title="Ubicación del repartidor y ruta" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="'+q+'"></iframe>';
+    lastMapKey=key;
+   }
+   const km=distance({lat:p.deliveryLat,lng:p.deliveryLng},{lat:p.clienteLat,lng:p.clienteLng});
+   const mins=Math.max(1,Math.round(km/22*60));
+   document.getElementById('eta').innerHTML=km<.08?'<b>¡Está llegando!</b>':`Distancia aproximada: <b>${km.toFixed(1)} km</b> · ${mins} min estimados`;
+  }else{
+   link.style.display='none';
+   const key=[Math.round(p.deliveryLat*10000),Math.round(p.deliveryLng*10000)].join('|');
+   if(key!==lastMapKey){
+    map.innerHTML='<iframe title="Ubicación actual del repartidor" loading="lazy" src="https://maps.google.com/maps?q='+encodeURIComponent(origin)+'&z=15&output=embed"></iframe>';
+    lastMapKey=key;
+   }
+   document.getElementById('eta').textContent='Ubicación actual del repartidor. Para calcular la ruta, el cliente debe compartir su GPS al hacer el pedido.';
+  }
  }
- onSnapshot(doc(db,'pedidos',id),snap=>{if(!snap.exists()){root.innerHTML='<div class="msg">No encontramos este pedido.</div>';built=false;return;}if(!built)build();update(snap.data());},err=>{console.error(err);root.innerHTML='<div class="msg">No pudimos conectar. Revisá tu internet y recargá.</div>';built=false;});
+ onSnapshot(doc(db,'seguimientos',token),snap=>{
+  if(!snap.exists()){root.innerHTML='<div class="msg">No encontramos este seguimiento. Verificá el enlace privado.</div>';built=false;return;}
+  if(!built)build();
+  update(snap.data());
+ },err=>{console.error(err);root.innerHTML='<div class="msg">No pudimos conectar. Revisá tu internet y recargá.</div>';built=false;});
 }
 </script>
 </body>
