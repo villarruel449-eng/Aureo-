@@ -287,7 +287,7 @@
     if(enviando) return;
     const nombre=document.getElementById('nombre').value.trim();
     const direccion=document.getElementById('direccion').value.trim();
-    const telefono=document.getElementById('telefono').value.replace(/\\D/g,'');
+    const telefono=document.getElementById('telefono').value.replace(/\D/g,'');
     const medioPago=document.getElementById('medioPago').value;
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
@@ -338,8 +338,8 @@
       const linkSeguir=new URL('seguimiento-staging.html?token='+trackingToken,location.href).href;
       try{localStorage.setItem('aureo_ultimo_pedido',linkSeguir);}catch(e){}
       let resumen='';
-      for(const [item,qty] of Object.entries(lista)){resumen+=`• ${qty}x ${item}\\n`;}
-      const ticket=`✨ *AUREO — TICKET DE PRUEBA* ✨\\n👤 *Cliente:* ${nombre.toUpperCase()}\\n📞 *Teléfono:* ${telefono}\\n📍 *Dirección:* ${direccion.toUpperCase()}\\n💳 *Pago:* ${medioPago} (${estadoPago})\\n━━━━━━━━━━━━━━━━━━\\n${resumen}━━━━━━━━━━━━━━━━━━\\n💰 *TOTAL: ${formatPrice(total)}*\\n🛵 *Seguimiento privado:*\\n${linkSeguir}\\nPedido desde AUREO STAGING 📲`;
+      for(const [item,qty] of Object.entries(lista)){resumen+=`• ${qty}x ${item}\n`;}
+      const ticket=`✨ *AUREO — TICKET DE PRUEBA* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📞 *Teléfono:* ${telefono}\n📍 *Dirección:* ${direccion.toUpperCase()}\n💳 *Pago:* ${medioPago} (${estadoPago})\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n🛵 *Seguimiento privado:*\n${linkSeguir}\nPedido desde AUREO STAGING 📲`;
       limpiarPedido();
       document.getElementById('nombre').value='';
       document.getElementById('telefono').value='';
