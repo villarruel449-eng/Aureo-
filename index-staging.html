@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, doc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk",
@@ -31,8 +31,9 @@
   const db = getFirestore(app);
 
   window.firebaseDB = db;
-  window.firebaseAddDoc = addDoc;
   window.firebaseCollection = collection;
+  window.firebaseDoc = doc;
+  window.firebaseWriteBatch = writeBatch;
   window.firebaseServerTimestamp = serverTimestamp;
   window.firebaseReady = true;
   window.dispatchEvent(new Event('firebaseReady'));
@@ -157,8 +158,19 @@
   <div class="fields-section">
     <div class="field-label">Cliente</div>
     <input class="gold-input" id="nombre" type="text" placeholder="Nombre completo" autocomplete="off">
+    <div class="field-label">Teléfono celular (549 + código de área + número)</div>
+    <input class="gold-input" id="telefono" type="tel" inputmode="numeric" maxlength="13" placeholder="549XXXXXXXXXX" autocomplete="tel">
     <div class="field-label">Dirección de entrega</div>
     <input class="gold-input" id="direccion" type="text" placeholder="Calle, número, piso..." autocomplete="off">
+    <div class="field-label">Medio de pago</div>
+    <select class="gold-input" id="medioPago">
+      <option value="mercadopago">Mercado Pago (pendiente de integración)</option>
+      <option value="tarjeta">Tarjeta (pendiente de integración)</option>
+      <option value="transferencia">Transferencia (pendiente de integración)</option>
+      <option value="billetera">Billetera virtual (pendiente de integración)</option>
+      <option value="efectivo_contraentrega">Efectivo contraentrega</option>
+    </select>
+    <div style="font-size:10px;color:var(--text-dim);margin-top:-8px;margin-bottom:14px">En esta versión de prueba no se cobra en línea. Los pagos electrónicos quedan pendientes.</div>
   </div>
 
   <div class="section-title"><span>Comidas</span></div>
@@ -275,8 +287,11 @@
     if(enviando) return;
     const nombre=document.getElementById('nombre').value.trim();
     const direccion=document.getElementById('direccion').value.trim();
+    const telefono=document.getElementById('telefono').value.replace(/\\D/g,'');
+    const medioPago=document.getElementById('medioPago').value;
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
+    if(!/^549[0-9]{10}$/.test(telefono)){ mostrarToast('⚠ El teléfono debe tener 13 dígitos y comenzar con 549'); return; }
     if(total===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
     if(!window.firebaseReady){ mostrarToast('⚠ Conectando, esperá un segundo...'); return; }
 
@@ -286,39 +301,55 @@
     btn.textContent='Enviando...';
 
     try{
-      const ubic = await obtenerUbicacion();
-      const ref = await window.firebaseAddDoc(window.firebaseCollection(window.firebaseDB,'pedidos'),{
-        nombre: nombre.toUpperCase(),
-        direccion: direccion.toUpperCase(),
-        items: lista,
-        total: total,
-        estado: 'nuevo',
-        timestamp: window.firebaseServerTimestamp(),
-        timestampMs: Date.now(),
-        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
-      });
+      const ubic=await obtenerUbicacion();
+      const chars=new Uint8Array(32);
+      if(!window.crypto || !window.crypto.getRandomValues) throw new Error('Este navegador no permite generar un código seguro de seguimiento.');
+      window.crypto.getRandomValues(chars);
+      const trackingToken=Array.from(chars,b=>b.toString(16).padStart(2,'0')).join('');
+      const pedidoRef=window.firebaseDoc(window.firebaseCollection(window.firebaseDB,'pedidos'));
+      const seguimientoRef=window.firebaseDoc(window.firebaseDB,'seguimientos',trackingToken);
+      const estadoPago=medioPago==='efectivo_contraentrega'?'pendiente_cobro_contraentrega':'pendiente_pago';
+      const timestampMs=Date.now();
+      const pedido={
+        nombre:nombre.toUpperCase(),
+        direccion:direccion.toUpperCase(),
+        telefono:telefono,
+        items:{...lista},
+        total:total,
+        estado:'nuevo',
+        timestamp:window.firebaseServerTimestamp(),
+        timestampMs:timestampMs,
+        trackingToken:trackingToken,
+        medioPago:medioPago,
+        estadoPago:estadoPago,
+        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+      };
+      const seguimiento={
+        pedidoId:pedidoRef.id,
+        estado:'nuevo',
+        timestampMs:timestampMs,
+        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+      };
+      const batch=window.firebaseWriteBatch(window.firebaseDB);
+      batch.set(pedidoRef,pedido);
+      batch.set(seguimientoRef,seguimiento);
+      await batch.commit();
 
-      const linkSeguir = new URL('seguimiento-staging.html?id='+ref.id, location.href).href;
-      try{ localStorage.setItem('aureo_ultimo_pedido', linkSeguir); }catch(e){}
-
-      mostrarToast('✦ ¡Pedido enviado con éxito!');
-
+      const linkSeguir=new URL('seguimiento-staging.html?token='+trackingToken,location.href).href;
+      try{localStorage.setItem('aureo_ultimo_pedido',linkSeguir);}catch(e){}
       let resumen='';
-      for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
-      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
-
+      for(const [item,qty] of Object.entries(lista)){resumen+=`• ${qty}x ${item}\\n`;}
+      const ticket=`✨ *AUREO — TICKET DE PRUEBA* ✨\\n👤 *Cliente:* ${nombre.toUpperCase()}\\n📞 *Teléfono:* ${telefono}\\n📍 *Dirección:* ${direccion.toUpperCase()}\\n💳 *Pago:* ${medioPago} (${estadoPago})\\n━━━━━━━━━━━━━━━━━━\\n${resumen}━━━━━━━━━━━━━━━━━━\\n💰 *TOTAL: ${formatPrice(total)}*\\n🛵 *Seguimiento privado:*\\n${linkSeguir}\\nPedido desde AUREO STAGING 📲`;
       limpiarPedido();
       document.getElementById('nombre').value='';
+      document.getElementById('telefono').value='';
       document.getElementById('direccion').value='';
-      mostrarToast('✦ ¡Pedido enviado con éxito!');
-
+      mostrarToast('✦ ¡Pedido de prueba creado!');
       window.location.href=`https://wa.me/5491130142476?text=${encodeURIComponent(ticket)}`;
-
-    } catch(err){
+    }catch(err){
       console.error(err);
-      mostrarToast('⚠ Error al enviar. Intentá de nuevo.');
+      mostrarToast('⚠ No se pudo crear. Revisá las reglas de STAGING.');
     }
-
     enviando=false;
     btn.disabled=false;
     btn.textContent='Enviar pedido';
