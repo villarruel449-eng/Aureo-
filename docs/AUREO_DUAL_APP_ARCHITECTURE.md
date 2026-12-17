@@ -79,3 +79,17 @@ La geolocalización web dentro de WebView puede dejar de actualizarse si Android
 6. Actualizar GitHub Actions para construir y publicar ambos artefactos de pruebas; ejecutar instalación y prueba real con dos teléfonos antes de etiquetar un APK como listo.
 
 No se modificaron las reglas de Firestore ni los HTML de producción durante esta inspección.
+
+
+## Configuración web de Firebase STAGING recibida
+
+El usuario proporcionó la configuración de la aplicación web del proyecto de pruebas. Identificadores confirmados:
+
+- Firebase project ID: `aureo-staging-52143`
+- Auth domain: `aureo-staging-52143.firebaseapp.com`
+- Storage bucket: `aureo-staging-52143.firebasestorage.app`
+- Messaging sender ID: `84589951409`
+- Firebase web app ID: `1:84589951409:web:d9671cdb32b98c5c23e590`
+- Analytics measurement ID: `G-42D21ZY337`
+
+La configuración fue recibida, pero aún no está conectada a las páginas ni a las variantes Android. La clave web no se copia a este documento. La configuración de producción existente en `index.html` y `seguimiento.html` permanece sin cambios. El siguiente paso es crear rutas/páginas de staging aisladas y variantes de compilación que seleccionen explícitamente el proyecto correcto, y validar pedidos/autenticación/seguimiento en staging antes de cualquier cambio en producción.
