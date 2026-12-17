@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aureo-cache-v8';
+const CACHE_NAME = 'aureo-cache-v9';
 const ASSETS = [
   './index.html',
   './admin.html',
@@ -44,16 +44,27 @@ self.addEventListener('fetch', e => {
   // En vivo: Firestore, geocodificación y mapas siempre van a la red
   if (host.includes('googleapis.com') && host.startsWith('firestore')) return;
   if (host.includes('nominatim') || host.endsWith('tile.openstreetmap.org') || host.includes('google.com') || host.includes('googleapis.com') || host.includes('gstatic.com')) return;
+  // Las navegaciones HTML siempre priorizan la versión publicada más reciente.
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-store' })
+        .then(networkResponse => {
+          const copy = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(e.request, copy));
+          return networkResponse;
+        })
+        .catch(() => caches.match(e.request).then(cached => cached || caches.match('./index.html')))
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(response => {
       if (response) return response;
       return fetch(e.request).then(networkResponse => {
-        return caches.open(CACHE_NAME).then(cache => {
-          if (e.request.url.startsWith('http')) {
-            cache.put(e.request, networkResponse.clone());
-          }
-          return networkResponse;
-        });
+        if (networkResponse && networkResponse.ok) {
+          caches.open(CACHE_NAME).then(cache => cache.put(e.request, networkResponse.clone()));
+        }
+        return networkResponse;
       }).catch(() => caches.match('./index.html'));
     })
   );
