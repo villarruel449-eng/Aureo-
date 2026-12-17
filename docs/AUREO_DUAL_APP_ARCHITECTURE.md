@@ -59,3 +59,23 @@ Staging y producción deben tener configuración Firebase independiente. Ningún
 ## Limitación de GPS
 
 La geolocalización web dentro de WebView puede dejar de actualizarse si Android suspende la aplicación o el usuario la cierra. Para seguimiento continuo con pantalla apagada, la variante Android del repartidor necesitará un servicio de ubicación en primer plano, permiso de notificación y los permisos de ubicación correspondientes; debe iniciarse explícitamente por el repartidor al comenzar una entrega y detenerse al finalizarla.
+
+
+## Inspección adicional del código Android actual
+
+- Android actual es un único módulo Gradle `:app`, namespace y applicationId `com.aureo.delivery`, versionName `1.1`.
+- `MainActivity` abre por WebView la URL pública de GitHub Pages `https://villarruel449-eng.github.io/Aureo-/`; no empaqueta los HTML como assets locales.
+- El manifiesto solicita permisos de ubicación precisa/aproximada, pero no declara servicio de ubicación en primer plano ni permisos de notificación. Por tanto, no garantiza seguimiento GPS con la app en segundo plano o pantalla apagada.
+- El workflow de GitHub Actions actual compila un único APK debug y solo se dispara por push a `main` (o manualmente). No genera artefactos Cliente/Repartidor separados.
+- El prototipo `delivery.html` escribe coordenadas `deliveryLat`/`deliveryLng` en Firestore del proyecto de producción `aureo-app-3b6f8`, usa una contraseña fija en el HTML y no usa Firebase Authentication. No debe instalarse ni utilizarse con pedidos reales hasta reemplazar esa autenticación y definir permisos de Firestore específicos.
+
+## Próxima implementación pendiente (no desplegada)
+
+1. Obtener la configuración Web de Firebase del proyecto de staging `aureo-staging-52143` desde Configuración del proyecto > Tus apps > SDK web. No se necesita ni se debe compartir un archivo de cuenta de servicio.
+2. Implementar autenticación Firebase para repartidores y documentos `repartidores/{uid}` provisionados por administración.
+3. Aplicar reglas mínimas por rol y probarlas en Emulator Suite o en staging antes de producción.
+4. Añadir servicio Android de ubicación en primer plano para repartidor, con notificación visible y botón explícito para iniciar/finalizar la entrega.
+5. Añadir productFlavors `cliente` y `repartidor` y compilar ambos APK desde el mismo repositorio. Mantener Firebase staging y producción como variantes de entorno separadas.
+6. Actualizar GitHub Actions para construir y publicar ambos artefactos de pruebas; ejecutar instalación y prueba real con dos teléfonos antes de etiquetar un APK como listo.
+
+No se modificaron las reglas de Firestore ni los HTML de producción durante esta inspección.
