@@ -116,3 +116,35 @@ El archivo `firestore.rules` de esta rama permite crear pedidos nuevos sin inici
 - `https://github.com/villarruel449-eng/Aureo-/blob/feature/aureo-dual-app-foundation/seguimiento-staging.html`
 
 Estas son vistas de código en GitHub, no enlaces de ejecución de GitHub Pages. La publicación web de esta rama y las pruebas reales contra Firebase STAGING siguen pendientes. No se modificó `main` ni producción.
+
+
+## Segundo corte: compatibilidad de STAGING con las reglas compartidas
+
+Se actualizaron las páginas aisladas para respetar el esquema de seguridad que el usuario compartió para Firestore STAGING:
+
+### `index-staging.html`
+
+- Añade captura y validación de teléfono de 13 dígitos con prefijo `549`.
+- Añade selección de medio de pago con los valores permitidos por las reglas.
+- Informa claramente que los medios electrónicos quedan pendientes: no hay integración de cobro real en este corte.
+- Genera un token aleatorio de 256 bits con `crypto.getRandomValues`, codificado como 64 caracteres hexadecimales.
+- Crea el documento privado `pedidos/{pedidoId}` y el documento público mínimo `seguimientos/{token}` mediante un único `writeBatch` atómico.
+- El pedido guarda `trackingToken`, `medioPago` y el estado de pago inicial esperado por las reglas.
+- El enlace de seguimiento contiene el token, no el ID del pedido.
+
+### `seguimiento-staging.html`
+
+- Escucha exclusivamente `seguimientos/{token}`.
+- No intenta leer `pedidos/{pedidoId}`, que las reglas correctamente mantienen privado.
+- Presenta el estado y la ubicación del repartidor cuando se publiquen `deliveryLat` y `deliveryLng`.
+- Si el cliente compartió GPS, usa sus coordenadas como destino de ruta. Si no, muestra solamente la ubicación del repartidor, sin exponer dirección ni datos personales.
+
+### Límites y verificaciones pendientes
+
+- No se desplegaron reglas ni se modificó ningún archivo de producción.
+- El código todavía necesita una prueba real en el proyecto STAGING con un pedido de prueba.
+- La regla `getAfter` requiere que ambos documentos se creen en la misma operación atómica; el formulario ahora usa `writeBatch` para cumplirlo.
+- Los pagos electrónicos no se procesan: se registran como `pendiente_pago`. No debe interpretarse como pago recibido.
+- El seguimiento en vivo depende de que un repartidor autenticado, asignado y autorizado publique coordenadas en `seguimientos/{token}`; ese cliente Android/servicio GPS todavía no está implementado.
+- Las páginas están en la rama de desarrollo y aún no están publicadas como URLs ejecutables de GitHub Pages.
+
