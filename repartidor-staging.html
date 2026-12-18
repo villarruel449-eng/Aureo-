@@ -70,7 +70,7 @@ function startGps(id,data){
  if(!data.trackingToken){alert('Este pedido no tiene token de seguimiento.');return}
  stopGps();activeOrder={id,token:data.trackingToken};
  navigator.geolocation.getCurrentPosition(async pos=>{
-  try{await publish(pos);activeWatch=navigator.geolocation.watchPosition(p=>publish(p),e=>alert('Error GPS: '+e.message),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});await db.collection('pedidos').doc(id).update({estado:'en_camino',salidaMs:Date.now()});}
+  try{await db.collection('pedidos').doc(id).update({estado:'en_camino',salidaMs:Date.now()});await publish(pos);activeWatch=navigator.geolocation.watchPosition(p=>publish(p),e=>alert('Error GPS: '+e.message),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
   catch(e){alert('No se pudo iniciar el viaje: '+e.message);stopGps()}
  },e=>alert('No se pudo obtener GPS: '+e.message),{enableHighAccuracy:true,timeout:20000});
 }
