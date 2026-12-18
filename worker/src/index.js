@@ -91,6 +91,9 @@ export default {
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: cors });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (origin && origin !== allowedOrigin) return reply(403, { error: "Origen no autorizado." });
+    if (request.method === "GET" && ["/", "/health"].includes(new URL(request.url).pathname)) {
+      return reply(200, { ok: true, service: "aureo-delivery-staging", status: "online" });
+    }
     if (request.method !== "POST") return reply(405, { error: "Método no permitido. Usá POST." });
 
     try {
