@@ -13,7 +13,7 @@ exports.confirmDelivery=onCall({region:"southamerica-east1",maxInstances:10},asy
   if(!/^\d{6}$/.test(codigo)) throw new HttpsError("invalid-argument","El código debe tener 6 dígitos.");
   const driverRef=db.collection("repartidores").doc(uid);
   const orderRef=db.collection("pedidos").doc(pedidoId);
-  await db.runTransaction(async(tx)=>{
+  const outcome=await db.runTransaction(async(tx)=>{
     const [driverSnap,orderSnap]=await Promise.all([tx.get(driverRef),tx.get(orderRef)]);
     if(!driverSnap.exists || driverSnap.get("activo")!==true) throw new HttpsError("permission-denied","Repartidor inactivo o no autorizado.");
     if(!orderSnap.exists) throw new HttpsError("not-found","Pedido inexistente.");
@@ -28,7 +28,7 @@ exports.confirmDelivery=onCall({region:"southamerica-east1",maxInstances:10},asy
     const valid=a.length===32 && b.length===32 && crypto.timingSafeEqual(a,b);
     if(!valid){
       tx.update(orderRef,{intentosCodigoEntrega:attempts+1});
-      throw new HttpsError("permission-denied","Código incorrecto.");
+      return {valid:false};
     }
     const token=String(d.trackingToken||"");
     if(!/^[a-f0-9]{64}$/.test(token)) throw new HttpsError("failed-precondition","El pedido no tiene seguimiento válido.");
@@ -38,6 +38,8 @@ exports.confirmDelivery=onCall({region:"southamerica-east1",maxInstances:10},asy
     const now=Date.now();
     tx.update(orderRef,{estado:"entregado",entregadoMs:now,codigoEntregaHash:admin.firestore.FieldValue.delete(),codigoEntregaConfirmado:true});
     tx.update(trackingRef,{estado:"entregado",entregadoMs:now});
+    return {valid:true};
   });
+  if(!outcome.valid) throw new HttpsError("permission-denied","Código incorrecto.");
   return {ok:true};
 });
