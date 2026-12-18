@@ -40,7 +40,7 @@ const firebaseConfig={
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 // URL del Worker de STAGING: completar luego del despliegue en Cloudflare.
-const DELIVERY_API="https://REEMPLAZAR-CON-URL-DEL-WORKER.workers.dev";
+const DELIVERY_API="https://aureo-delivery-staging.villarruel449.workers.dev";
 const $=id=>document.getElementById(id);
 let activeWatch=null,activeOrder=null;
 function msg(t){$('loginMsg').textContent=t}
@@ -80,7 +80,7 @@ async function publish(pos){
  await db.collection('seguimientos').doc(activeOrder.token).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts,estado:'en_camino'});
 }
 async function finishOrder(id,code){
- if(!/^\\d{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
+ if(!/^[0-9]{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
  try{if(DELIVERY_API.includes('REEMPLAZAR-CON-URL'))throw new Error('Falta publicar el validador Cloudflare y configurar su URL.');const idToken=await auth.currentUser.getIdToken(true);const response=await fetch(DELIVERY_API,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+idToken},body:JSON.stringify({pedidoId:id,codigo:code})});const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo validar.');stopGps();alert('Entrega confirmada correctamente.');loadOrders()}
  catch(e){alert('No se pudo confirmar la entrega: '+(e.message||'Código incorrecto o pedido no asignado.'))}
 }
