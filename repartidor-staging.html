@@ -27,7 +27,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+
 <script>
 const firebaseConfig={
  apiKey:"AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk",
@@ -38,7 +38,9 @@ const firebaseConfig={
  appId:"1:84589951409:web:d9671cdb32b98c5c23e590"
 };
 firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore(),functions=firebase.functions("southamerica-east1");
+const auth=firebase.auth(),db=firebase.firestore();
+// URL del Worker de STAGING: completar luego del despliegue en Cloudflare.
+const DELIVERY_API="https://REEMPLAZAR-CON-URL-DEL-WORKER.workers.dev";
 const $=id=>document.getElementById(id);
 let activeWatch=null,activeOrder=null;
 function msg(t){$('loginMsg').textContent=t}
@@ -79,7 +81,7 @@ async function publish(pos){
 }
 async function finishOrder(id,code){
  if(!/^\\d{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
- try{const verify=functions.httpsCallable('confirmDelivery');await verify({pedidoId:id,codigo:code});stopGps();alert('Entrega confirmada correctamente.');loadOrders()}
+ try{if(DELIVERY_API.includes('REEMPLAZAR-CON-URL'))throw new Error('Falta publicar el validador Cloudflare y configurar su URL.');const idToken=await auth.currentUser.getIdToken(true);const response=await fetch(DELIVERY_API,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+idToken},body:JSON.stringify({pedidoId:id,codigo:code})});const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo validar.');stopGps();alert('Entrega confirmada correctamente.');loadOrders()}
  catch(e){alert('No se pudo confirmar la entrega: '+(e.message||'Código incorrecto o pedido no asignado.'))}
 }
 function stopGps(){if(activeWatch!==null){navigator.geolocation.clearWatch(activeWatch);activeWatch=null}activeOrder=null}
