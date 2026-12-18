@@ -84,8 +84,12 @@ export default {
     const d=fromDoc(doc);
     if(d.repartidorUid!==uid) return reply(403,{error:"Pedido no asignado a tu usuario."});
     if(d.estado==="entregado") return reply(409,{error:"El pedido ya fue entregado."});
-    const tries=Number(d.intentosCodigoEntrega||0);
+    const tries=Number(codeData.intentos||0);
     if(tries>=5) return reply(429,{error:"Se alcanzó el máximo de intentos. Contactá a administración."});
+    const codeDoc=await getDoc(base+"/codigosEntrega/"+pedidoId,token);
+    if(!codeDoc) return reply(409,{error:"No existe el código privado de este pedido."});
+    const codeData=fromDoc(codeDoc);
+    if(codeData.confirmado===true) return reply(409,{error:"El código ya fue utilizado."});
     const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(codigo));
     const actual=[...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,"0")).join("");
     if(actual!==String(d.codigoEntregaHash||"")){
