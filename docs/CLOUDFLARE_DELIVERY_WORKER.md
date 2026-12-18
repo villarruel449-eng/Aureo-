@@ -12,10 +12,10 @@ Este servicio permite mantener Firebase en Spark: la validación corre en Cloudf
 1. Crear una cuenta Cloudflare y abrir Workers & Pages.
 2. En este directorio ejecutar: `npm install`.
 3. Crear una cuenta de servicio en Google Cloud IAM para el proyecto `aureo-staging-52143`, con permiso mínimo de lectura/escritura de Firestore (Firestore User). Descargar su JSON y guardarlo localmente; NO enviarlo por WhatsApp, GitHub ni ChatGPT.
-4. Ejecutar `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT` y pegar el contenido completo del JSON cuando la terminal lo solicite. El secreto queda en Cloudflare, no en el repo.
-5. Ejecutar `npx wrangler deploy`. Copiar la URL Worker que informa Wrangler.
+4. En Cloudflare, abrir el Worker `aureo-delivery-staging` → Configuración → Variables y secretos de runtime → Producción → Agregar → Secreto. Nombre: `FIREBASE_SERVICE_ACCOUNT`. Valor: contenido completo del JSON de la cuenta de servicio. Guardarlo como secreto, nunca como variable normal ni en GitHub. No enviar ese JSON por chat.
+5. Cloudflare debe desplegar automáticamente al recibir el commit de la rama `feature/aureo-driver-foundation`. Comprobar el endpoint GET `/health`; debe responder con `ok: true`, `service: aureo-delivery-staging` y `status: online`.
 6. Configurar esa URL como `AUREO_DELIVERY_API` en el portal del repartidor (variable indicada en el código). La URL debe ser HTTPS.
-7. Revisar reglas Firestore para impedir que el cliente y repartidor puedan modificar directamente `estado=entregado`, `entregadoMs`, `codigoEntregaHash` e `intentosCodigoEntrega`. No desplegar reglas hasta revisar las reglas activas actuales.
+7. Revisar y publicar las reglas `firestore.rules` de esta rama en Firebase Console → Firestore Database → Reglas, solo después de comparar con las reglas activas. Estas reglas permiten al repartidor consultar solo pedidos asignados, crear/actualizar GPS y evitan que cliente o repartidor lean el código privado o marquen una entrega como completada.
 
 ## Importante
 - El Worker está preparado para STAGING únicamente. No usarlo con producción.
