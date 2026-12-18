@@ -1,0 +1,8 @@
+name = "aureo-delivery-validation"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+FIREBASE_PROJECT_ID = "aureo-staging-52143"
+ALLOWED_ORIGIN = "https://villarruel449-eng.github.io"
