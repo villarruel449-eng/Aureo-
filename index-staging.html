@@ -310,6 +310,7 @@
       const codigoHashBuffer=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(codigoEntrega));
       const codigoEntregaHash=Array.from(new Uint8Array(codigoHashBuffer),b=>b.toString(16).padStart(2,'0')).join('');
       const pedidoRef=window.firebaseDoc(window.firebaseCollection(window.firebaseDB,'pedidos'));
+      const codigoRef=window.firebaseDoc(window.firebaseCollection(window.firebaseDB,'codigosEntrega'),pedidoRef.id);
       const seguimientoRef=window.firebaseDoc(window.firebaseDB,'seguimientos',trackingToken);
       const estadoPago=medioPago==='efectivo_contraentrega'?'pendiente_cobro_contraentrega':'pendiente_pago';
       const timestampMs=Date.now();
