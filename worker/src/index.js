@@ -41,6 +41,17 @@ async function getDoc(base,path,token) {
   if(!r.ok) throw new Error("Error consultando Firestore.");
   return r.json();
 }
+async function commitDocs(base,token,updates) {
+  const writes=updates.map(({path,fields,updateTime})=>({
+    update:{name:base+"/"+path,fields:fsFields(fields)},
+    updateMask:{fieldPaths:Object.keys(fields)},
+    currentDocument:{updateTime}
+  }));
+  const r=await fetch(base+":commit",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({writes})});
+  if(r.status===409 || r.status===412) return false;
+  if(!r.ok) throw new Error("No se pudo confirmar la entrega en Firestore.");
+  return true;
+}
 async function patchDoc(base,path,token,fields,updateTime) {
   const url=base+"/"+path+"?"+Object.keys(fields).map(k=>"updateMask.fieldPaths="+encodeURIComponent(k)).join("&");
   const r=await fetch(url,{method:"PATCH",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({fields:fsFields(fields),currentDocument:{updateTime}})});
@@ -86,10 +97,11 @@ export default {
     const track=await getDoc(base+"/seguimientos/"+d.trackingToken,token);
     if(!track) return reply(409,{error:"No existe el seguimiento asociado."});
     const now=Date.now();
-    const ok=await patchDoc(base+"/pedidos/"+pedidoId,token,{estado:"entregado",entregadoMs:now,codigoEntregaConfirmado:true},doc.updateTime);
+    const ok=await commitDocs(base,token,[
+      {path:"pedidos/"+pedidoId,fields:{estado:"entregado",entregadoMs:now,codigoEntregaConfirmado:true},updateTime:doc.updateTime},
+      {path:"seguimientos/"+d.trackingToken,fields:{estado:"entregado",entregadoMs:now},updateTime:track.updateTime}
+    ]);
     if(!ok) continue;
-    const latest=await getDoc(base+"/seguimientos/"+d.trackingToken,token);
-    if(latest) await patchDoc(base+"/seguimientos/"+d.trackingToken,token,{estado:"entregado",entregadoMs:now},latest.updateTime);
     return reply(200,{ok:true});
    }
    return reply(409,{error:"El pedido cambió durante la operación. Volvé a intentar."});
