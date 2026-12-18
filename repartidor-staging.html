@@ -27,6 +27,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script>
 const firebaseConfig={
  apiKey:"AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk",
@@ -37,7 +38,7 @@ const firebaseConfig={
  appId:"1:84589951409:web:d9671cdb32b98c5c23e590"
 };
 firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore();
+const auth=firebase.auth(),db=firebase.firestore(),functions=firebase.functions("southamerica-east1");
 const $=id=>document.getElementById(id);
 let activeWatch=null,activeOrder=null;
 function msg(t){$('loginMsg').textContent=t}
@@ -56,8 +57,9 @@ async function loadOrders(){
    const title=document.createElement('b');title.textContent='Pedido '+doc.id;
    const detail=document.createElement('p');detail.textContent=(d.direccion||'Dirección no disponible')+' · Estado: '+(d.estado||'');
    const start=document.createElement('button');start.textContent='Iniciar viaje y compartir GPS';start.onclick=()=>startGps(doc.id,d);
-   const finish=document.createElement('button');finish.className='secondary';finish.textContent='Marcar entregado';finish.onclick=()=>finishOrder(doc.id,d);
-   el.append(title,detail,start,finish);$('orders').appendChild(el);
+   const code=document.createElement('input');code.inputMode='numeric';code.maxLength=6;code.placeholder='Código de entrega (6 dígitos)';
+   const finish=document.createElement('button');finish.className='secondary';finish.textContent='Validar código y cerrar entrega';finish.onclick=()=>finishOrder(doc.id,code.value);
+   el.append(title,detail,start,code,finish);$('orders').appendChild(el);
   });
  }catch(e){$('orders').textContent='No se pudieron cargar pedidos: '+e.message}
 }
@@ -75,9 +77,10 @@ async function publish(pos){
  await db.collection('pedidos').doc(activeOrder.id).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts});
  await db.collection('seguimientos').doc(activeOrder.token).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts,estado:'en_camino'});
 }
-async function finishOrder(id,data){
- try{stopGps();await db.collection('pedidos').doc(id).update({estado:'entregado',entregadoMs:Date.now()});await db.collection('seguimientos').doc(data.trackingToken).update({estado:'entregado'});alert('Entrega marcada como realizada.');loadOrders()}
- catch(e){alert('No se pudo cerrar la entrega: '+e.message)}
+async function finishOrder(id,code){
+ if(!/^\\d{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
+ try{const verify=functions.httpsCallable('confirmDelivery');await verify({pedidoId:id,codigo:code});stopGps();alert('Entrega confirmada correctamente.');loadOrders()}
+ catch(e){alert('No se pudo confirmar la entrega: '+(e.message||'Código incorrecto o pedido no asignado.'))}
 }
 function stopGps(){if(activeWatch!==null){navigator.geolocation.clearWatch(activeWatch);activeWatch=null}activeOrder=null}
 </script>
