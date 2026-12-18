@@ -324,8 +324,6 @@
         timestamp:window.firebaseServerTimestamp(),
         timestampMs:timestampMs,
         trackingToken:trackingToken,
-        codigoEntregaHash:codigoEntregaHash,
-        intentosCodigoEntrega:0,
         medioPago:medioPago,
         estadoPago:estadoPago,
         ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
@@ -339,6 +337,13 @@
       const batch=window.firebaseWriteBatch(window.firebaseDB);
       batch.set(pedidoRef,pedido);
       batch.set(seguimientoRef,seguimiento);
+      batch.set(codigoRef,{
+        codigoHash:codigoEntregaHash,
+        intentos:0,
+        confirmado:false,
+        creadoMs:timestampMs,
+        trackingToken:trackingToken
+      });
       await batch.commit();
 
       const linkSeguir=new URL('seguimiento-staging.html?token='+trackingToken,location.href).href;
