@@ -306,6 +306,9 @@
       if(!window.crypto || !window.crypto.getRandomValues) throw new Error('Este navegador no permite generar un código seguro de seguimiento.');
       window.crypto.getRandomValues(chars);
       const trackingToken=Array.from(chars,b=>b.toString(16).padStart(2,'0')).join('');
+      const codigoEntrega=String(window.crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+      const codigoHashBuffer=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(codigoEntrega));
+      const codigoEntregaHash=Array.from(new Uint8Array(codigoHashBuffer),b=>b.toString(16).padStart(2,'0')).join('');
       const pedidoRef=window.firebaseDoc(window.firebaseCollection(window.firebaseDB,'pedidos'));
       const seguimientoRef=window.firebaseDoc(window.firebaseDB,'seguimientos',trackingToken);
       const estadoPago=medioPago==='efectivo_contraentrega'?'pendiente_cobro_contraentrega':'pendiente_pago';
@@ -320,6 +323,8 @@
         timestamp:window.firebaseServerTimestamp(),
         timestampMs:timestampMs,
         trackingToken:trackingToken,
+        codigoEntregaHash:codigoEntregaHash,
+        intentosCodigoEntrega:0,
         medioPago:medioPago,
         estadoPago:estadoPago,
         ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
@@ -345,6 +350,7 @@
       document.getElementById('telefono').value='';
       document.getElementById('direccion').value='';
       mostrarToast('✦ ¡Pedido de prueba creado!');
+      alert('AUREO · CÓDIGO DE ENTREGA\n\n'+codigoEntrega+'\n\nGuardalo y compartilo con el repartidor únicamente cuando recibas tu pedido. Sin este código no podrá cerrar la entrega.');
       window.location.href=`https://wa.me/5491130142476?text=${encodeURIComponent(ticket)}`;
     }catch(err){
       console.error(err);
