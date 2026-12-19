@@ -9,9 +9,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     function isActiveDriver() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/repartidores/$(request.auth.uid))
-        && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
+      return signedIn() && (
+        (exists(/databases/$(database)/documents/repartidores/$(request.auth.uid))
+          && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true)
+        ||
+        (exists(/databases/$(database)/documents/repartidores /$(request.auth.uid))
+          && get(/databases/$(database)/documents/repartidores /$(request.auth.uid)).data.activo == true)
+      );
     }
 
     match /admins/{uid} {
@@ -27,7 +31,9 @@ service cloud.firestore {
     // Compatibilidad temporal: Firestore permite IDs de colección con espacios.
     // El comodín captura el ID real y la condición limita el permiso a ese nombre exacto.
     match /{collectionId}/{uid} {
-      allow get, list, create, update, delete: if isAdmin()
+      allow get: if collectionId == 'repartidores '
+        && ((signedIn() && request.auth.uid == uid) || isAdmin());
+      allow list, create, update, delete: if isAdmin()
         && collectionId == 'repartidores ';
     }
 
