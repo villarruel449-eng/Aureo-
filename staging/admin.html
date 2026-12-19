@@ -285,7 +285,7 @@ async function cargarRepartidores(){
 }
 
 function opcionesRepartidores(asignadoUid){
-  const esc=s=>String(s||'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));
+  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
   const opciones=['<option value="">Sin asignar</option>'];
   repartidoresCache.forEach(r=>{
     const nombre=r.nombre||r.email||r.correo||('Repartidor '+r.uid.slice(0,8));
