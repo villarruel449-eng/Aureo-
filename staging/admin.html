@@ -331,6 +331,11 @@ async function cargarRepartidores(){
     const bodyQuery=await rQuery.json().catch(()=>({}));
     if(rQuery.ok) restListado='OK ('+(Array.isArray(bodyQuery)?bodyQuery.filter(x=>x.document).length:0)+' documentos en muestra)';
     else { restListado='HTTP '+rQuery.status; restDetalle+=(restDetalle?' / ':'')+'listado: '+(bodyQuery.error?.status||bodyQuery.error?.message||rQuery.statusText); }
+    const rCollection=await fetch(baseUrl+'/repartidores?pageSize=100',{headers});
+    const bodyCollection=await rCollection.json().catch(()=>({}));
+    const idsCollection=Array.isArray(bodyCollection.documents)?bodyCollection.documents.map(d=>d.name.split('/').pop()):[];
+    if(diag) diag.textContent += ' | REST GET colección '+(rCollection.ok?'OK':'HTTP '+rCollection.status)+' | cantidad '+idsCollection.length+' | IDs '+(idsCollection.length?idsCollection.join(', '):'ninguno');
+    console.info('AUREO REST GET colección repartidores:',{status:rCollection.status,ids:idsCollection,error:bodyCollection.error?.message||''});
   }catch(err){ restDirecto='ERROR '+(err.message||String(err)); restDetalle=err.message||String(err); }
 
   console.info('AUREO diagnóstico Firestore repartidores:',{
