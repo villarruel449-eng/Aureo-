@@ -275,26 +275,70 @@ function bloqueUbicacionCliente(p){
 
 async function cargarRepartidores(){
   const diag=document.getElementById('firebaseDiag');
+  const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
+  const dbReal=window.firebaseDB;
+  const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
+  const baseReal=dbReal?._databaseId?.database||'no disponible';
+  const ruta='repartidores/'+uidPrueba;
+  let directoEstado='NO EJECUTADO';
+  let directoData=null;
+  let listadoEstado='NO EJECUTADO';
+  let total=0;
+  let activos=0;
+  const errores=[];
+  repartidoresCache=[];
+
+  // Prueba 1: lectura puntual del documento conocido.
   try{
-    const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
-    const dbReal=window.firebaseDB;
-    const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
-    const baseReal=dbReal?._databaseId?.database||'no disponible';
     const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'repartidores',uidPrueba));
+    if(directo.exists()){
+      directoEstado='ENCONTRADO';
+      directoData=directo.data();
+    }else{
+      directoEstado='NO ENCONTRADO';
+    }
+  }catch(err){
+    directoEstado='ERROR '+(err.code||err.message);
+    errores.push('lectura directa: '+(err.code||err.message));
+    console.error('AUREO: error en lectura directa de repartidor:',err);
+  }
+
+  // Prueba 2: listado de la colección, independiente de la lectura puntual.
+  try{
     const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'repartidores'));
     const todos=snap.docs.map(d=>({uid:d.id,...d.data()}));
+    total=todos.length;
     repartidoresCache=todos.filter(r=>r.activo===true);
-    const directoData=directo.exists()?directo.data():null;
-    console.info('AUREO diagnóstico Firestore:',{proyectoReal,baseReal,rutaDocumento:'repartidores/'+uidPrueba,directoEncontrado:directo.exists(),directoData,total:todos.length,activos:repartidoresCache.length});
-    if(diag) diag.textContent += ' | Conexión efectiva: proyecto '+proyectoReal+' | base '+baseReal+' | ruta repartidores/'+uidPrueba+' | Documento directo: '+(directo.exists()?'ENCONTRADO':'NO ENCONTRADO')+' | activo: '+(directoData?String(directoData.activo)+' ('+typeof directoData.activo+')':'sin datos')+' | Listados: '+todos.length+' | Activos: '+repartidoresCache.length;
+    activos=repartidoresCache.length;
+    listadoEstado='OK';
   }catch(err){
-    console.error('No se pudieron cargar repartidores:',err);
-    repartidoresCache=[];
-    if(diag) diag.textContent += ' | Error leyendo repartidores: '+(err.code||err.message);
-    mostrarToast('No se pudieron cargar repartidores: '+(err.code||err.message));
+    listadoEstado='ERROR '+(err.code||err.message);
+    errores.push('listado: '+(err.code||err.message));
+    console.error('AUREO: error listando repartidores:',err);
   }
-}
 
+  console.info('AUREO diagnóstico Firestore repartidores:',{
+    proyecto:proyectoReal,base:baseReal,ruta,
+    lecturaDirecta:directoEstado,datosDirectos:directoData,
+    listado:listadoEstado,total,activos,
+    errores
+  });
+
+  if(diag){
+    diag.textContent += ' | Firestore repartidores: proyecto '+proyectoReal+
+      ' | base '+baseReal+
+      ' | lectura directa '+directoEstado+
+      ' | listado '+listadoEstado+
+      ' | documentos '+total+
+      ' | activos '+activos+
+      (directoData?' | activo del UID probado '+String(directoData.activo)+' ('+typeof directoData.activo+')':'')+
+      (errores.length?' | DETALLE: '+errores.join(' / '):'');
+  }
+
+  // Si el listado funcionó, los repartidores activos se reflejan en los selectores.
+  if(listadoEstado==='OK') renderTodo();
+  if(errores.length) mostrarToast('Diagnóstico de repartidores: '+errores.join(' / '));
+}
 function opcionesRepartidores(asignadoUid){
   const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
   const opciones=['<option value="">Sin asignar</option>'];
