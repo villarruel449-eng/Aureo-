@@ -282,92 +282,77 @@ async function cargarrepartidores(){
   const dbReal=window.firebaseDB;
   const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
   const baseReal=dbReal?._databaseId?.database||'no disponible';
-
-  // Prueba independiente de lectura puntual: distingue un problema de
-  // lectura del documento de un problema al listar la colección.
-  let resultadoGetDirecto='NO VERIFICADO';
-  try{
-    const docPrueba=await window.firebaseGetDoc(
-      window.firebaseDoc(dbReal,'repartidores',uidPrueba)
-    );
-    resultadoGetDirecto=docPrueba.exists()?'ENCONTRADO':'NO EXISTE';
-    console.info('AUREO diagnóstico GET directo repartidor:',{
-      projectId:proyectoReal,
-      databaseId:baseReal,
-      path:'repartidores/'+uidPrueba,
-      exists:docPrueba.exists(),
-      data:docPrueba.exists()?docPrueba.data():null
-    });
-  }catch(error){
-    resultadoGetDirecto='ERROR '+(error.code||error.message);
-    console.error('AUREO diagnóstico GET directo repartidor:',error);
-  }
-
-  // La escucha de la colección sigue siendo la fuente de verdad del selector.
-  if(unsubscribeRepartidores){
-    unsubscribeRepartidores();
-    unsubscribeRepartidores=null;
-  }
-  repartidoresCache=[];
-  if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+' · Base '+baseReal+' · GET directo: '+resultadoGetDirecto+' · Consultando colección…';
-
-  return new Promise(resolve=>{
-    let primeraRespuesta=true;
+  const rutas=['repartidores','repartidores '];
+  const resultadosGet={};
+  for(const ruta of rutas){
     try{
-      unsubscribeRepartidores=window.firebaseOnSnapshot(
-        window.firebaseCollection(dbReal,'repartidores'),
-        snapshot=>{
-          const todos=snapshot.docs.map(d=>({uid:d.id,...d.data()}));
-          repartidoresCache=todos.filter(r=>r.activo===true);
-          const registroPrueba=todos.find(r=>r.uid===uidPrueba);
-          const origen=snapshot.metadata?.fromCache?'caché local':'servidor Firestore';
-          if(diag){
-            diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
-              ' · Base '+baseReal+
-              ' · GET directo: '+resultadoGetDirecto+
-              ' · Colección repartidores: '+todos.length+' documento(s)'+
-              ' · Activos: '+repartidoresCache.length+
-              ' · UID de prueba en listado: '+(registroPrueba?'ENCONTRADO':'NO ESTÁ EN LA COLECCIÓN')+
-              (registroPrueba?' · activo: '+String(registroPrueba.activo)+' ('+typeof registroPrueba.activo+')':'')+
-              ' · Fuente: '+origen;
-          }
-          console.info('AUREO repartidores (snapshot):',{
-            projectId:proyectoReal,
-            databaseId:baseReal,
-            totalDocumentos:todos.length,
-            activos:repartidoresCache.length,
-            uidPruebaEncontrado:!!registroPrueba,
-            datosUidPrueba:registroPrueba||null,
-            fromCache:snapshot.metadata?.fromCache
-          });
-          renderTodo();
-          if(primeraRespuesta){
-            primeraRespuesta=false;
-            resolve();
-          }
-        },
-        error=>{
-          console.error('AUREO: no se pudo escuchar la colección repartidores:',error);
-          if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
-            ' · Base '+baseReal+
-            ' · Error leyendo repartidores: '+(error.code||error.message);
-          mostrarToast('No se pudieron cargar repartidores: '+(error.code||error.message));
-          if(primeraRespuesta){
-            primeraRespuesta=false;
-            resolve();
-          }
-        }
-      );
+      const encontrado=await window.firebaseGetDoc(window.firebaseDoc(dbReal,ruta,uidPrueba));
+      resultadosGet[ruta]=encontrado.exists()?'ENCONTRADO':'NO EXISTE';
     }catch(error){
-      console.error('AUREO: error iniciando escucha de repartidores:',error);
-      if(diag) diag.textContent='STAGING AUREO · Error iniciando repartidores: '+(error.code||error.message);
-      if(primeraRespuesta){
-        primeraRespuesta=false;
-        resolve();
+      resultadosGet[ruta]='ERROR '+(error.code||error.message);
+    }
+  }
+  if(unsubscribeRepartidores){unsubscribeRepartidores();unsubscribeRepartidores=null;}
+  repartidoresCache=[];
+  if(diag) diag.textContent='STAGING AUREO · Verificando colección con y sin espacio final…';
+  return new Promise(resolve=>{
+    const snapshots={};
+    const unsubs=[];
+    let primeraRespuesta=false;
+    let resuelta=false;
+    const procesar=()=>{
+      const todosMap=new Map();
+      for(const ruta of rutas){
+        const snap=snapshots[ruta];
+        if(!snap) continue;
+        for(const d of snap.docs){
+          const registro={uid:d.id,...d.data(),_coleccionOrigen:ruta};
+          const anterior=todosMap.get(d.id);
+          if(!anterior || ruta==='repartidores') todosMap.set(d.id,registro);
+        }
+      }
+      const todos=[...todosMap.values()];
+      repartidoresCache=todos.filter(r=>r.activo===true);
+      const registroPrueba=todos.find(r=>r.uid===uidPrueba);
+      const origenes=rutas.map(r=>r+': '+(snapshots[r]?.size??'…')).join(' | ');
+      if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
+        ' · Base '+baseReal+
+        ' · GET sin espacio: '+resultadosGet['repartidores']+
+        ' · GET con espacio final: '+resultadosGet['repartidores ']+
+        ' · Listado: '+origenes+
+        ' · Activos: '+repartidoresCache.length+
+        ' · UID: '+(registroPrueba?'ENCONTRADO en «'+registroPrueba._coleccionOrigen+'»':'NO ENCONTRADO');
+      console.info('AUREO diagnóstico de rutas repartidores:',{
+        projectId:proyectoReal,databaseId:baseReal,getDirecto:resultadosGet,
+        listados:Object.fromEntries(rutas.map(r=>[r,snapshots[r]?.size??null])),
+        uidPrueba:registroPrueba||null
+      });
+      renderTodo();
+      if(!resuelta){resuelta=true;resolve();}
+    };
+    unsubscribeRepartidores=()=>{for(const u of unsubs)u();};
+    for(const ruta of rutas){
+      try{
+        const unsub=window.firebaseOnSnapshot(
+          window.firebaseCollection(dbReal,ruta),
+          snapshot=>{snapshots[ruta]=snapshot;procesar();},
+          error=>{
+            console.error('AUREO error leyendo colección '+JSON.stringify(ruta),error);
+            if(diag) diag.textContent+=' · Error '+JSON.stringify(ruta)+': '+(error.code||error.message);
+            if(!resuelta && rutas.every(r=>snapshots[r] || r===ruta)){
+              resuelta=true;resolve();
+            }
+          }
+        );
+        unsubs.push(unsub);
+      }catch(error){
+        console.error('AUREO error iniciando escucha '+JSON.stringify(ruta),error);
       }
     }
+    setTimeout(()=>{if(!resuelta){resuelta=true;resolve();}},10000);
   });
 }
+
 function opcionesrepartidores(asignadoUid){
   const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
   const opciones=['<option value="">Sin asignar</option>'];
