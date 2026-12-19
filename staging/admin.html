@@ -306,7 +306,15 @@ async function cargarrepartidores(){
         const snap=snapshots[ruta];
         if(!snap) continue;
         for(const d of snap.docs){
-          const registro={uid:d.id,...d.data(),_coleccionOrigen:ruta};
+          const datosOriginales=d.data();
+          const datosNormalizados={};
+          for(const [clave,valor] of Object.entries(datosOriginales)){
+            const claveLimpia=clave.normalize('NFKC').trim();
+            if(!(claveLimpia in datosNormalizados) || clave===claveLimpia){
+              datosNormalizados[claveLimpia]=valor;
+            }
+          }
+          const registro={...datosNormalizados,uid:d.id,_coleccionOrigen:ruta,_camposOriginales:Object.keys(datosOriginales)};
           const anterior=todosMap.get(d.id);
           if(!anterior || ruta==='repartidores') todosMap.set(d.id,registro);
         }
@@ -316,7 +324,7 @@ async function cargarrepartidores(){
       const registroPrueba=todos.find(r=>r.uid===uidPrueba);
       const origenes=rutas.map(r=>r+': '+(snapshots[r]?.size??'…')).join(' | ');
       const estadoPrueba=registroPrueba
-        ? ' · activo='+JSON.stringify(registroPrueba.activo)+' ('+typeof registroPrueba.activo+') · campos='+Object.keys(registroPrueba).filter(k=>k!=='uid'&&k!=='_coleccionOrigen').join(',')
+        ? ' · activo='+JSON.stringify(registroPrueba.activo)+' ('+typeof registroPrueba.activo+') · campos normalizados='+Object.keys(registroPrueba).filter(k=>k!=='uid'&&k!=='_coleccionOrigen'&&k!=='_camposOriginales').join(',')+' · campos originales='+JSON.stringify(registroPrueba._camposOriginales)
         : '';
       if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
         ' · Base '+baseReal+
