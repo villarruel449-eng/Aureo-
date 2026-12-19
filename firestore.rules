@@ -10,8 +10,8 @@ service cloud.firestore {
     }
     function isActiveDriver() {
       return signedIn()
-        && exists(/databases/$(database)/documents/Repartidores/$(request.auth.uid))
-        && get(/databases/$(database)/documents/Repartidores/$(request.auth.uid)).data.activo == true;
+        && exists(/databases/$(database)/documents/repartidores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;
     }
 
     match /admins/{uid} {
@@ -25,7 +25,7 @@ service cloud.firestore {
     }
 
     // Colección existente en STAGING: conserva la R mayúscula.
-    match /Repartidores/{uid} {
+    match /repartidores/{uid} {
       allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
       allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
