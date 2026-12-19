@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 Uri uri = Uri.parse(url);
                 String host = uri.getHost() == null ? "" : uri.getHost();
-                if (host.equals("villarruel449-eng.github.io") || host.endsWith(".google.com") ||
+                if (host.equals("aureo-staging.pages.dev") || host.equals("aureo-delivery-staging.villarruel449.workers.dev") || host.endsWith(".google.com") ||
                     host.equals("maps.google.com") || host.endsWith(".firebaseapp.com") ||
                     host.endsWith(".googleapis.com")) {
                     return false;
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        webView.loadUrl("https://villarruel449-eng.github.io/Aureo-/");
+        webView.loadUrl("https://aureo-staging.pages.dev/");
     }
 
     @Override
