@@ -60,7 +60,30 @@ window.onNativeAuthResult=async(ok,message)=>{
 window.onNativeTrackingResult=(ok,message)=>{if(!ok)alert(message);else alert(message)};
 $('logoutBtn').onclick=()=>{if(window.AndroidAureo)AndroidAureo.logout();auth.signOut();};
 $('refreshBtn').onclick=loadOrders;
-auth.onAuthStateChanged(user=>{ $('login').classList.toggle('hidden',!!user);$('panel').classList.toggle('hidden',!user);if(user){$('who').textContent=user.email||user.uid;loadOrders()}else{stopGps()}});
+async function verifyDriverAccount(user){
+ const rutas=['repartidores ','repartidores'];
+ let encontrado=null,origen='';
+ for(const ruta of rutas){
+  try{
+   const snap=await db.collection(ruta).doc(user.uid).get();
+   if(snap.exists){encontrado=snap.data();origen=ruta;break;}
+  }catch(e){
+   console.warn('No se pudo consultar la ruta '+JSON.stringify(ruta),e.code||e.message);
+  }
+ }
+ if(!encontrado) throw new Error('La cuenta inició sesión, pero no existe un registro de repartidor asociado.');
+ if(encontrado.activo!==true) throw new Error('La cuenta de repartidor existe, pero el campo activo no es true (valor: '+String(encontrado.activo)+'). Contactá a administración.');
+ console.info('AUREO repartidor verificado:',{uid:user.uid,coleccion:origen,activo:encontrado.activo});
+}
+auth.onAuthStateChanged(async user=>{
+ $('login').classList.toggle('hidden',!!user);
+ $('panel').classList.toggle('hidden',!user);
+ if(!user){stopGps();return;}
+ $('who').textContent=user.email||user.uid;
+ $('orders').textContent='Verificando cuenta de repartidor...';
+ try{await verifyDriverAccount(user);await loadOrders();}
+ catch(e){$('orders').textContent=e.message;await auth.signOut();}
+});
 async function loadOrders(){
  const user=auth.currentUser;if(!user)return;
  $('orders').textContent='Buscando entregas...';
