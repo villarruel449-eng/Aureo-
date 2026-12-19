@@ -277,13 +277,16 @@ async function cargarRepartidores(){
   const diag=document.getElementById('firebaseDiag');
   try{
     const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
-    const directo=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'repartidores',uidPrueba));
-    const snap=await window.firebaseGetDocs(window.firebaseCollection(window.firebaseDB,'repartidores'));
+    const dbReal=window.firebaseDB;
+    const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
+    const baseReal=dbReal?._databaseId?.database||'no disponible';
+    const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'repartidores',uidPrueba));
+    const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'repartidores'));
     const todos=snap.docs.map(d=>({uid:d.id,...d.data()}));
     repartidoresCache=todos.filter(r=>r.activo===true);
     const directoData=directo.exists()?directo.data():null;
-    console.info('AUREO diagnóstico repartidores:',{proyecto:'aureo-staging-52143',directoEncontrado:directo.exists(),directoData,total:todos.length,activos:repartidoresCache.length,registros:todos.map(r=>({uid:r.uid,activo:r.activo,tipoActivo:typeof r.activo,email:r.email||r.correo||''}))});
-    if(diag) diag.textContent += ' | Documento UID directo: '+(directo.exists()?'ENCONTRADO':'NO ENCONTRADO')+' | activo: '+(directoData?String(directoData.activo)+' ('+typeof directoData.activo+')':'sin datos')+' | Repartidores listados: '+todos.length+' | Activos: '+repartidoresCache.length;
+    console.info('AUREO diagnóstico Firestore:',{proyectoReal,baseReal,rutaDocumento:'repartidores/'+uidPrueba,directoEncontrado:directo.exists(),directoData,total:todos.length,activos:repartidoresCache.length});
+    if(diag) diag.textContent += ' | Conexión efectiva: proyecto '+proyectoReal+' | base '+baseReal+' | ruta repartidores/'+uidPrueba+' | Documento directo: '+(directo.exists()?'ENCONTRADO':'NO ENCONTRADO')+' | activo: '+(directoData?String(directoData.activo)+' ('+typeof directoData.activo+')':'sin datos')+' | Listados: '+todos.length+' | Activos: '+repartidoresCache.length;
   }catch(err){
     console.error('No se pudieron cargar repartidores:',err);
     repartidoresCache=[];
