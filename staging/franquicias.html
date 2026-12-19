@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AUREO — Central de Franquicias</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#D4AF37">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, onSnapshot, addDoc, doc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk",
+    authDomain: "aureo-staging-52143.firebaseapp.com",
+    projectId: "aureo-staging-52143",
+    storageBucket: "aureo-staging-52143.firebasestorage.app",
+    messagingSenderId: "84589951409",
+    appId: "1:84589951409:web:d9671cdb32b98c5c23e590"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  window.firebaseAuth = auth;
+  // Mantener la misma sesión local que el panel y el historial.
+  const persistenceReady = setPersistence(auth, browserLocalPersistence);
+  window.firebaseSignIn = async (email, password) => {
+    await persistenceReady;
+    return signInWithEmailAndPassword(auth, email, password);
+  };
+  window.firebaseSignOut = () => signOut(auth);
+  // Esperar a que Firebase restaure la sesión local antes de avisar a la página.
+  persistenceReady.then(() => {
+    onAuthStateChanged(auth, user => window.dispatchEvent(new CustomEvent("aureoAuthChanged", { detail: { user } })));
+  }).catch(error => {
+    console.error("No se pudo restaurar la sesión de Aureo:", error);
+    window.dispatchEvent(new CustomEvent("aureoAuthError", { detail: { code: error.code || "auth/persistence-error" } }));
+  });
+
+  window.firebaseDB = db;
+  window.firebaseCollection = collection;
+  window.firebaseOnSnapshot = onSnapshot;
+  window.firebaseAddDoc = addDoc;
+  window.firebaseDoc = doc;
+  window.firebaseUpdateDoc = updateDoc;
+  window.firebaseQuery = query;
+  window.firebaseOrderBy = orderBy;
+  window.firebaseReady = true;
+  window.dispatchEvent(new Event('firebaseReady'));
+</script>
+<style>
+  :root {
+    --gold: #D4AF37; --gold-light: #F2D472; --gold-dark: #A8882A;
+    --bg: #0A0A0A; --bg3: #181818; --surface: #141414;
+    --border: rgba(212,175,55,0.18); --text: #F0EAD6; --text-dim: #8A7A5A;
+    --green: #4CAF50; --yellow: #FFC107; --red: #F44336; --blue: #2196F3;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { background:var(--bg); color:var(--text); font-family:'Montserrat',sans-serif; min-height:100vh; }
+  #loginScreen { position:fixed; inset:0; background:var(--bg); display:flex; align-items:center; justify-content:center; z-index:999; }
+  .login-box { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:40px 32px; width:90%; max-width:360px; text-align:center; }
+  .login-logo { font-family:'Playfair Display',serif; font-size:36px; font-weight:900; letter-spacing:6px; }
+  .login-logo span { color:var(--gold); }
+  .login-sub { font-size:9px; letter-spacing:4px; color:var(--text-dim); text-transform:uppercase; margin-bottom:28px; margin-top:4px; }
+  .login-input { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:14px 16px; font-family:'Montserrat',sans-serif; font-size:14px; outline:none; margin-bottom:12px; }
+  .login-input:focus { border-color:var(--gold); }
+  .login-input::placeholder { color:var(--text-dim); }
+  .login-btn { width:100%; background:linear-gradient(135deg,var(--gold-dark),var(--gold),var(--gold-light)); color:#0A0A0A; border:none; border-radius:6px; padding:16px; font-family:'Playfair Display',serif; font-size:15px; font-weight:700; letter-spacing:3px; cursor:pointer; }
+  .login-error { color:var(--red); font-size:11px; margin-top:8px; display:none; }
+  header { position:sticky; top:0; z-index:100; background:rgba(10,10,10,0.95); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); padding:14px 20px; display:flex; align-items:center; justify-content:space-between; }
+  .logo { font-family:'Playfair Display',serif; font-size:18px; font-weight:900; letter-spacing:4px; }
+  .logo span { color:var(--gold); }
+  .nav-links { display:flex; gap:8px; }
+  .nav-link { font-size:9px; color:var(--text-dim); text-decoration:none; letter-spacing:1px; padding:6px 10px; border:1px solid var(--border); border-radius:4px; }
+  .nav-link.active { color:var(--gold); border-color:var(--gold); }
+  .logout-btn { background:none; border:1px solid rgba(255,80,80,0.3); color:rgba(255,100,100,0.7); padding:6px 10px; border-radius:4px; font-size:9px; cursor:pointer; }
+  main { max-width:600px; margin:0 auto; padding:20px 16px 100px; }
+  .conexion-pill { display:flex; align-items:center; gap:6px; font-size:10px; color:var(--text-dim); margin-bottom:16px; justify-content:center; }
+  .conexion-dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse2 2s infinite; }
+  @keyframes pulse2 { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .section-title { display:flex; align-items:center; gap:12px; margin:20px 0 12px; }
+  .section-title span { font-size:9px; letter-spacing:4px; text-transform:uppercase; color:var(--gold); font-weight:600; white-space:nowrap; }
+  .section-title::before,.section-title::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,transparent,var(--border),transparent); }
+  .stats-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:20px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; text-align:center; }
+  .stat-value { font-family:'Playfair Display',serif; font-size:24px; font-weight:700; color:var(--gold); }
+  .stat-label { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--text-dim); margin-top:4px; }
+  .franquicia-card { background:var(--bg3); border:1px solid var(--border); border-radius:10px; margin-bottom:14px; overflow:hidden; }
+  .franquicia-header { padding:16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  .franquicia-nombre { font-family:'Playfair Display',serif; font-size:18px; font-weight:700; color:var(--text); }
+  .franquicia-zona { font-size:10px; color:var(--text-dim); letter-spacing:1px; margin-top:2px; }
+  .estado-pill { padding:5px 12px; border-radius:20px; font-size:9px; font-weight:700; letter-spacing:1px; }
+  .activa { background:rgba(76,175,80,0.15); color:var(--green); border:1px solid rgba(76,175,80,0.3); }
+  .inactiva { background:rgba(244,67,54,0.15); color:var(--red); border:1px solid rgba(244,67,54,0.3); }
+  .pausada { background:rgba(255,193,7,0.15); color:var(--yellow); border:1px solid rgba(255,193,7,0.3); }
+  .franquicia-body { padding:0 16px 16px; display:none; }
+  .franquicia-body.open { display:block; }
+  .mini-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+  .mini-stat { background:var(--surface); border-radius:6px; padding:10px; text-align:center; border:1px solid var(--border); }
+  .mini-val { font-family:'Playfair Display',serif; font-size:18px; font-weight:700; color:var(--gold); }
+  .mini-label { font-size:9px; color:var(--text-dim); letter-spacing:1px; margin-top:2px; }
+  .info-row { display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.04); }
+  .info-row:last-child { border-bottom:none; }
+  .info-row span:last-child { color:var(--text); font-weight:600; }
+  .acciones { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .accion-btn { flex:1; min-width:90px; padding:9px 6px; border:none; border-radius:4px; font-family:'Montserrat',sans-serif; font-size:10px; font-weight:600; letter-spacing:1px; cursor:pointer; text-align:center; }
+  .btn-pausar { background:rgba(255,193,7,0.15); color:var(--yellow); border:1px solid rgba(255,193,7,0.3); }
+  .btn-activar { background:rgba(76,175,80,0.15); color:var(--green); border:1px solid rgba(76,175,80,0.3); }
+  .btn-editar { background:rgba(212,175,55,0.15); color:var(--gold); border:1px solid rgba(212,175,55,0.3); }
+  .btn-agregar { width:100%; background:none; border:1px dashed var(--gold); color:var(--gold); padding:14px; border-radius:8px; font-family:'Playfair Display',serif; font-size:14px; letter-spacing:3px; cursor:pointer; margin-top:8px; }
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:200; display:none; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:28px 24px; width:90%; max-width:400px; }
+  .modal-titulo { font-family:'Playfair Display',serif; font-size:20px; color:var(--gold); margin-bottom:20px; }
+  .modal-input { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:4px; color:var(--text); padding:12px 14px; font-family:'Montserrat',sans-serif; font-size:13px; outline:none; margin-bottom:10px; }
+  .modal-input:focus { border-color:var(--gold); }
+  .modal-input::placeholder { color:var(--text-dim); }
+  .modal-btns { display:flex; gap:10px; margin-top:8px; }
+  .modal-btn-cancel { flex:1; background:none; border:1px solid var(--border); color:var(--text-dim); padding:12px; border-radius:4px; cursor:pointer; font-size:12px; }
+  .modal-btn-save { flex:2; background:linear-gradient(135deg,var(--gold-dark),var(--gold)); color:#0A0A0A; border:none; border-radius:4px; padding:12px; font-family:'Playfair Display',serif; font-weight:700; font-size:13px; cursor:pointer; }
+  .empty { text-align:center; padding:30px; color:var(--text-dim); font-size:13px; }
+  .toast { position:fixed; bottom:30px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--bg3); border:1px solid var(--gold); color:var(--text); padding:10px 20px; border-radius:30px; font-size:12px; z-index:999; transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1); white-space:nowrap; }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">AURE<span>O</span></div>
+    <div class="login-sub">Central de Franquicias</div>
+    <input class="login-input" id="loginUser" type="email" placeholder="Correo administrador" autocomplete="username">
+    <input class="login-input" id="loginPass" type="password" placeholder="Contraseña">
+    <button class="login-btn" onclick="login()">INGRESAR</button>
+    <div class="login-error" id="loginError">Usuario o contraseña incorrectos</div>
+  </div>
+</div>
+<div id="panel" style="display:none">
+  <header>
+    <div class="logo">AURE<span>O</span></div>
+    <div class="nav-links">
+      <a href="admin.html" class="nav-link">Panel</a>
+      <a href="historial.html" class="nav-link">Historial</a>
+      <a href="franquicias.html" class="nav-link active">Red</a>
+    </div>
+    <button class="logout-btn" onclick="logout()">Salir</button>
+  </header>
+  <main>
+    <div class="conexion-pill"><span class="conexion-dot"></span> Conectado en tiempo real</div>
+    <div class="section-title"><span>Red AUREO</span></div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value" id="gTotalFranq">0</div><div class="stat-label">Franquicias</div></div>
+      <div class="stat-card"><div class="stat-value" id="gActivas">0</div><div class="stat-label">Activas</div></div>
+      <div class="stat-card"><div class="stat-value" id="gPedidos">0</div><div class="stat-label">Pedidos totales</div></div>
+      <div class="stat-card"><div class="stat-value" id="gFacturacion">$0</div><div class="stat-label">Facturación red</div></div>
+    </div>
+    <div class="section-title"><span>Franquicias</span></div>
+    <div id="franquiciasList"><div class="empty">Cargando...</div></div>
+    <button class="btn-agregar" onclick="abrirModal()">+ Agregar franquicia</button>
+  </main>
+</div>
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-titulo">Nueva Franquicia</div>
+    <input class="modal-input" id="fNombre" placeholder="Nombre (ej: AUREO Matanza Norte)">
+    <input class="modal-input" id="fZona" placeholder="Zona (ej: La Matanza Norte)">
+    <input class="modal-input" id="fEncargado" placeholder="Nombre del encargado">
+    <input class="modal-input" id="fTelefono" placeholder="Teléfono WhatsApp">
+    <div class="modal-btns">
+      <button class="modal-btn-cancel" onclick="cerrarModal()">Cancelar</button>
+      <button class="modal-btn-save" id="btnGuardarFranquicia" type="button">GUARDAR</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let franquiciasCache=[];
+let pedidosCache=[];
+let unsubFranq=null, unsubPed=null;
+
+async function login(){
+  const email=document.getElementById('loginUser').value.trim();
+  const password=document.getElementById('loginPass').value;
+  const error=document.getElementById('loginError');
+  error.style.display='none';
+  try{
+    if(!window.firebaseSignIn){
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error('Firebase no pudo inicializarse. Recargá la página y probá nuevamente.')),12000);
+        window.addEventListener('firebaseReady',()=>{clearTimeout(timeout);resolve();},{once:true});
+      });
+    }
+    if(!window.firebaseSignIn) throw new Error('Firebase Authentication no pudo inicializarse.');
+    await window.firebaseSignIn(email,password);
+  }catch(err){
+    console.error('Error de inicio de sesión:',err);
+    error.textContent=err.code==='auth/invalid-credential'?'Correo o contraseña incorrectos':(err.code==='auth/too-many-requests'?'Demasiados intentos. Esperá y probá nuevamente.':'No se pudo iniciar sesión: '+(err.code||err.message));
+    error.style.display='block';
+  }
+}
+async function logout(){
+  if(unsubFranq){unsubFranq();unsubFranq=null;}
+  if(unsubPed){unsubPed();unsubPed=null;}
+  try{if(window.firebaseSignOut) await window.firebaseSignOut();}
+  catch(err){console.error('Error al cerrar sesión:',err);}
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('loginScreen').style.display !== 'none') login(); });
+window.addEventListener('aureoAuthChanged', e=>{
+  const user=e.detail.user;
+  document.getElementById('loginScreen').style.display=user?'none':'flex';
+  document.getElementById('panel').style.display=user?'block':'none';
+  if(user) iniciarEscucha();
+  else {
+    if(unsubFranq){unsubFranq();unsubFranq=null;}
+    if(unsubPed){unsubPed();unsubPed=null;}
+  }
+});
+function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
+function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
+
+function iniciarEscucha(){
+  if(unsubFranq || unsubPed) return;
+  if(!window.firebaseReady){ setTimeout(iniciarEscucha, 300); return; }
+
+  unsubFranq = window.firebaseOnSnapshot(
+    window.firebaseCollection(window.firebaseDB,'franquicias'),
+    (snapshot)=>{
+      franquiciasCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
+      renderTodo();
+    }
+  );
+
+  const qPed = window.firebaseQuery(
+    window.firebaseCollection(window.firebaseDB,'pedidos'),
+    window.firebaseOrderBy('timestampMs','desc')
+  );
+  unsubPed = window.firebaseOnSnapshot(qPed, (snapshot)=>{
+    pedidosCache = snapshot.docs.map(d=>({ id:d.id, ...d.data() }));
+    renderTodo();
+  });
+}
+
+function renderTodo(){
+  const activas=franquiciasCache.filter(f=>f.estado==='activa').length;
+  document.getElementById('gTotalFranq').textContent=franquiciasCache.length;
+  document.getElementById('gActivas').textContent=activas;
+  document.getElementById('gPedidos').textContent=pedidosCache.length;
+  document.getElementById('gFacturacion').textContent=formatPrice(pedidosCache.reduce((s,p)=>s+(p.total||0),0));
+
+  const lista=document.getElementById('franquiciasList');
+  if(franquiciasCache.length===0){ lista.innerHTML='<div class="empty">No hay franquicias aún</div>'; return; }
+
+  lista.innerHTML=franquiciasCache.map((f,i)=>{
+    const hoy=new Date().toDateString();
+    const pedidosHoy=pedidosCache.filter(p=>p.timestampMs && new Date(p.timestampMs).toDateString()===hoy);
+    const facturacion=pedidosCache.reduce((s,p)=>s+(p.total||0),0);
+
+    return `
+    <div class="franquicia-card">
+      <div class="franquicia-header" onclick="this.nextElementSibling.classList.toggle('open')">
+        <div>
+          <div class="franquicia-nombre">${f.nombre}</div>
+          <div class="franquicia-zona">📍 ${f.zona}</div>
+        </div>
+        <div class="estado-pill ${f.estado}">${f.estado.toUpperCase()}</div>
+      </div>
+      <div class="franquicia-body">
+        <div class="mini-stats">
+          <div class="mini-stat"><div class="mini-val">${pedidosHoy.length}</div><div class="mini-label">Hoy</div></div>
+          <div class="mini-stat"><div class="mini-val">${pedidosCache.length}</div><div class="mini-label">Red total</div></div>
+          <div class="mini-stat"><div class="mini-val">${formatPrice(facturacion)}</div><div class="mini-label">Facturado</div></div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div class="info-row"><span>Encargado</span><span>${f.encargado}</span></div>
+          <div class="info-row"><span>Teléfono</span><span>${f.telefono}</span></div>
+          <div class="info-row"><span>Alta</span><span>${f.creado?formatFecha(f.creado):''}</span></div>
+        </div>
+        <div class="acciones">
+          ${f.estado==='activa'
+            ?`<button class="accion-btn btn-pausar" onclick="cambiarEstadoF('${f.id}','pausada')">Pausar</button>`
+            :`<button class="accion-btn btn-activar" onclick="cambiarEstadoF('${f.id}','activa')">Activar</button>`
+          }
+          <button class="accion-btn btn-editar" onclick="editarFranquicia(${i})">Editar</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function cambiarEstadoF(id, estado){
+  try{
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'franquicias',id), { estado });
+    mostrarToast('Estado actualizado: '+estado);
+  } catch(err){ console.error(err); mostrarToast('⚠ Error al actualizar'); }
+}
+
+let editIndex=null;
+function editarFranquicia(i){
+  const f=franquiciasCache[i];
+  document.getElementById('fNombre').value=f.nombre;
+  document.getElementById('fZona').value=f.zona;
+  document.getElementById('fEncargado').value=f.encargado;
+  document.getElementById('fTelefono').value=f.telefono;
+  editIndex=i;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function abrirModal(){
+  ['fNombre','fZona','fEncargado','fTelefono'].forEach(id=>document.getElementById(id).value='');
+  editIndex=null;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function cerrarModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+
+async function guardarFranquicia(){
+  const boton=document.getElementById('btnGuardarFranquicia');
+  if(boton.disabled) return;
+  const nombre=document.getElementById('fNombre').value.trim();
+  const zona=document.getElementById('fZona').value.trim();
+  const encargado=document.getElementById('fEncargado').value.trim();
+  const telefono=document.getElementById('fTelefono').value.trim();
+  if(!nombre||!zona||!encargado){ mostrarToast('Completá todos los campos'); return; }
+
+  boton.disabled=true;
+  boton.textContent='GUARDANDO...';
+  try{
+    if(!window.firebaseReady || !window.firebaseDB || !window.firebaseAddDoc || !window.firebaseUpdateDoc){
+      throw new Error('Firebase todavía no está listo. Revisá la conexión e intentá nuevamente.');
+    }
+    if(editIndex!==null){
+      const f=franquiciasCache[editIndex];
+      await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'franquicias',f.id),{ nombre, zona, encargado, telefono });
+      mostrarToast('Franquicia actualizada');
+    } else {
+      await window.firebaseAddDoc(window.firebaseCollection(window.firebaseDB,'franquicias'),{
+        nombre, zona, encargado, telefono, estado:'activa', creado: Date.now()
+      });
+      mostrarToast('✦ Franquicia agregada');
+    }
+    cerrarModal();
+  } catch(err){
+    console.error('Error guardando franquicia:',err);
+    mostrarToast('⚠ '+(err.code || err.message || 'Error al guardar'));
+  } finally {
+    boton.disabled=false;
+    boton.textContent='GUARDAR';
+  }
+}
+
+document.getElementById('btnGuardarFranquicia').addEventListener('click', guardarFranquicia);
+
+function mostrarToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+</script>
+</body>
+  </html>
+
+  
