@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy, getDocs, deleteField } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const firebaseConfig = {
@@ -40,6 +40,8 @@
 
   window.firebaseDB = db;
   window.firebaseCollection = collection;
+  window.firebaseGetDocs = getDocs;
+  window.firebaseDeleteField = deleteField;
   window.firebaseOnSnapshot = onSnapshot;
   window.firebaseDoc = doc;
   window.firebaseGetDoc = getDocFromServer;
@@ -119,6 +121,9 @@
   .ubicacion-mapa { width:100%; height:220px; border:0; border-radius:6px; background:var(--bg); display:block; }
   .ubicacion-link { display:inline-block; margin-top:9px; padding:9px 12px; border-radius:5px; background:var(--gold); color:#0A0A0A; text-decoration:none; font-size:10px; font-weight:700; letter-spacing:.5px; }
   .estado-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .asignacion-box { margin:12px 0; padding:12px; border:1px solid var(--border); border-radius:8px; background:rgba(212,175,55,.05); }
+  .asignacion-box label { display:block; color:var(--gold); font-size:10px; font-weight:700; letter-spacing:1px; margin-bottom:8px; }
+  .asignacion-select { width:100%; padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font:12px Montserrat,sans-serif; }
   .estado-btn { flex:1; min-width:80px; padding:8px 4px; border:none; border-radius:4px; font-family:'Montserrat',sans-serif; font-size:10px; font-weight:600; letter-spacing:1px; cursor:pointer; }
   .btn-nuevo { background:rgba(33,150,243,0.2); color:var(--blue); border:1px solid rgba(33,150,243,0.4); }
   .btn-preparando { background:rgba(255,193,7,0.2); color:var(--yellow); border:1px solid rgba(255,193,7,0.4); }
@@ -188,6 +193,7 @@
 
 <script>
 let pedidosCache=[];
+let repartidoresCache=[];
 let filtroActual='todos';
 let unsubscribe=null;
 
@@ -235,6 +241,7 @@ async function mostrarPanel(user){
     diag.textContent='Proyecto: aureo-staging-52143 | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
     console.error('Diagnóstico admins:',err);
   }
+  await cargarRepartidores();
   iniciarEscucha();
 }
 
@@ -265,6 +272,41 @@ function bloqueUbicacionCliente(p){
   return '<div class="ubicacion-cliente"><div class="ubicacion-titulo">UBICACIÓN GPS DEL CLIENTE</div><div class="ubicacion-coords">Latitud: '+lat+' · Longitud: '+lng+'</div><iframe class="ubicacion-mapa" loading="lazy" title="Mapa de ubicación del cliente" referrerpolicy="no-referrer-when-downgrade" src="'+mapaUrl+'"></iframe><a class="ubicacion-link" href="'+abrirUrl+'" target="_blank" rel="noopener">ABRIR EN GOOGLE MAPS</a></div>';
 }
 
+
+async function cargarRepartidores(){
+  try{
+    const snap=await window.firebaseGetDocs(window.firebaseCollection(window.firebaseDB,'repartidores'));
+    repartidoresCache=snap.docs.map(d=>({uid:d.id,...d.data()})).filter(r=>r.activo===true);
+  }catch(err){
+    console.error('No se pudieron cargar repartidores:',err);
+    repartidoresCache=[];
+    mostrarToast('No se pudieron cargar repartidores: '+(err.code||err.message));
+  }
+}
+
+function opcionesRepartidores(asignadoUid){
+  const esc=s=>String(s||'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));
+  const opciones=['<option value="">Sin asignar</option>'];
+  repartidoresCache.forEach(r=>{
+    const nombre=r.nombre||r.email||r.correo||('Repartidor '+r.uid.slice(0,8));
+    const etiqueta=nombre+(r.email&&r.email!==nombre?' · '+r.email:'');
+    opciones.push('<option value="'+esc(r.uid)+'" '+(r.uid===asignadoUid?'selected':'')+'>'+esc(etiqueta)+'</option>');
+  });
+  if(asignadoUid&&!repartidoresCache.some(r=>r.uid===asignadoUid)) opciones.push('<option value="'+esc(asignadoUid)+'" selected>Asignado (no activo o no disponible)</option>');
+  return opciones.join('');
+}
+
+async function asignarRepartidor(pedidoId,uid){
+  try{
+    const elegido=repartidoresCache.find(r=>r.uid===uid);
+    const datos=uid?{repartidorUid:uid,repartidorEmail:elegido.email||elegido.correo||'',repartidorAsignadoMs:Date.now()}:{repartidorUid:window.firebaseDeleteField(),repartidorEmail:window.firebaseDeleteField(),repartidorAsignadoMs:window.firebaseDeleteField()};
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',pedidoId),datos);
+    mostrarToast(uid?'Pedido asignado correctamente':'Asignación quitada');
+  }catch(err){
+    console.error('Error al asignar repartidor:',err);
+    mostrarToast('No se pudo asignar: '+(err.code||err.message));
+  }
+}
 
 function iniciarEscucha(){
   if(unsubscribe) return;
@@ -312,6 +354,7 @@ function renderTodo(){
         <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
         <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
         ${bloqueUbicacionCliente(p)}
+        <div class="asignacion-box"><label>ASIGNAR REPARTIDOR</label><select class="asignacion-select" onchange="asignarRepartidor('${p.id}',this.value)">${opcionesRepartidores(p.repartidorUid||'')}</select><div style="font-size:10px;color:var(--text-dim);margin-top:7px">Solo aparecen repartidores con cuenta activa en STAGING.</div></div>
         <div style="margin:10px 0">
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}
         </div>
