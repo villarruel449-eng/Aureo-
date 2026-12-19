@@ -24,6 +24,12 @@ service cloud.firestore {
       allow list, create, update, delete: if isAdmin();
     }
 
+    // Compatibilidad temporal con la colección cuyo ID tiene un espacio final.
+    // Solo el administrador puede listar, leer o modificar estos documentos.
+    match /repartidores /{uid} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+
     // Colección existente en STAGING: conserva la R mayúscula.
     match /repartidores/{uid} {
       allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
