@@ -44,8 +44,21 @@ const DELIVERY_API="https://aureo-delivery-staging.villarruel449.workers.dev";
 const $=id=>document.getElementById(id);
 let activeWatch=null,activeOrder=null;
 function msg(t){$('loginMsg').textContent=t}
-$('loginBtn').onclick=async()=>{msg('Verificando acceso...');try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);msg('')}catch(e){msg('No se pudo iniciar sesión: '+e.message)}};
-$('logoutBtn').onclick=()=>auth.signOut();
+$('loginBtn').onclick=async()=>{
+ msg('Verificando acceso...');
+ const email=$('email').value.trim(),password=$('password').value;
+ if(window.AndroidAureo){window._aureoLogin={email,password};AndroidAureo.login(email,password);return;}
+ try{await auth.signInWithEmailAndPassword(email,password);msg('')}
+ catch(e){msg('No se pudo iniciar sesión: '+e.message)}
+};
+window.onNativeAuthResult=async(ok,message)=>{
+ if(!ok){msg('No se pudo iniciar sesión: '+message);return;}
+ try{await auth.signInWithEmailAndPassword(window._aureoLogin.email,window._aureoLogin.password);msg('')}
+ catch(e){msg('Acceso web no completado: '+e.message)}
+ window._aureoLogin=null;
+};
+window.onNativeTrackingResult=(ok,message)=>{if(!ok)alert(message);else alert(message)};
+$('logoutBtn').onclick=()=>{if(window.AndroidAureo)AndroidAureo.logout();auth.signOut();};
 $('refreshBtn').onclick=loadOrders;
 auth.onAuthStateChanged(user=>{ $('login').classList.toggle('hidden',!!user);$('panel').classList.toggle('hidden',!user);if(user){$('who').textContent=user.email||user.uid;loadOrders()}else{stopGps()}});
 async function loadOrders(){
@@ -66,8 +79,13 @@ async function loadOrders(){
  }catch(e){$('orders').textContent='No se pudieron cargar pedidos: '+e.message}
 }
 function startGps(id,data){
- if(!navigator.geolocation){alert('Este dispositivo no ofrece geolocalización.');return}
  if(!data.trackingToken){alert('Este pedido no tiene token de seguimiento.');return}
+ if(window.AndroidAureo){
+  activeOrder={id,token:data.trackingToken};
+  AndroidAureo.startDelivery(id,data.trackingToken);
+  return;
+ }
+ if(!navigator.geolocation){alert('Este dispositivo no ofrece geolocalización.');return}
  stopGps();activeOrder={id,token:data.trackingToken};
  navigator.geolocation.getCurrentPosition(async pos=>{
   try{await db.collection('pedidos').doc(id).update({estado:'en_camino',salidaMs:Date.now()});await publish(pos);activeWatch=navigator.geolocation.watchPosition(p=>publish(p),e=>alert('Error GPS: '+e.message),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
@@ -81,7 +99,7 @@ async function publish(pos){
 }
 async function finishOrder(id,code){
  if(!/^[0-9]{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
- try{if(DELIVERY_API.includes('REEMPLAZAR-CON-URL'))throw new Error('Falta publicar el validador Cloudflare y configurar su URL.');const idToken=await auth.currentUser.getIdToken(true);const response=await fetch(DELIVERY_API,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+idToken},body:JSON.stringify({pedidoId:id,codigo:code})});const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo validar.');stopGps();alert('Entrega confirmada correctamente.');loadOrders()}
+ try{if(DELIVERY_API.includes('REEMPLAZAR-CON-URL'))throw new Error('Falta publicar el validador Cloudflare y configurar su URL.');const idToken=await auth.currentUser.getIdToken(true);const response=await fetch(DELIVERY_API,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+idToken},body:JSON.stringify({pedidoId:id,codigo:code})});const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo validar.');stopGps();if(window.AndroidAureo)AndroidAureo.stopDelivery();alert('Entrega confirmada correctamente.');loadOrders()}
  catch(e){alert('No se pudo confirmar la entrega: '+(e.message||'Código incorrecto o pedido no asignado.'))}
 }
 function stopGps(){if(activeWatch!==null){navigator.geolocation.clearWatch(activeWatch);activeWatch=null}activeOrder=null}
