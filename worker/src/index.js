@@ -79,10 +79,12 @@ async function commitDocs(base, token, updates) {
 
 export default {
   async fetch(request, env) {
-    const allowedOrigin = env.ALLOWED_ORIGIN || "https://villarruel449-eng.github.io";
+    const configuredOrigins = (env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || "https://aureo-staging.pages.dev").split(",").map(x => x.trim()).filter(Boolean);
+    const allowedOrigins = new Set([...configuredOrigins, "https://aureo-staging.pages.dev"]);
     const origin = request.headers.get("origin");
+    const responseOrigin = origin && allowedOrigins.has(origin) ? origin : (configuredOrigins[0] || "https://aureo-staging.pages.dev");
     const cors = {
-      "access-control-allow-origin": allowedOrigin,
+      "access-control-allow-origin": responseOrigin,
       "access-control-allow-methods": "POST, OPTIONS",
       "access-control-allow-headers": "authorization, content-type",
       "vary": "Origin",
@@ -90,7 +92,7 @@ export default {
     };
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: cors });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (origin && origin !== allowedOrigin) return reply(403, { error: "Origen no autorizado." });
+    if (origin && !allowedOrigins.has(origin)) return reply(403, { error: "Origen no autorizado." });
     if (request.method === "GET" && ["/", "/health"].includes(new URL(request.url).pathname)) {
       return reply(200, { ok: true, service: "aureo-delivery-staging", status: "online" });
     }
@@ -114,8 +116,16 @@ export default {
       const token = await firebaseAccessToken(env);
       const base = "https://firestore.googleapis.com/v1/projects/" + env.FIREBASE_PROJECT_ID + "/databases/(default)/documents";
       const uid = payload.sub;
-      const driver = await getDoc(base, "repartidores/" + uid, token);
-      if (!driver || fromDoc(driver).activo !== true) return reply(403, { error: "Repartidor inactivo." });
+      let driver = await getDoc(base, "repartidores/" + uid, token);
+      if (!driver) driver = await getDoc(base, "repartidores%20/" + uid, token);
+      if (!driver) return reply(403, { error: "No existe el registro del repartidor." });
+      const driverRaw = fromDoc(driver);
+      const driverData = {};
+      for (const [key, value] of Object.entries(driverRaw)) {
+        const cleanKey = key.normalize("NFKC").trim();
+        if (!(cleanKey in driverData) || key === cleanKey) driverData[cleanKey] = value;
+      }
+      if (driverData.activo !== true) return reply(403, { error: "Repartidor inactivo." });
 
       for (let attempt = 0; attempt < 4; attempt++) {
         const doc = await getDoc(base, "pedidos/" + pedidoId, token);
