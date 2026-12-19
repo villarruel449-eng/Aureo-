@@ -279,7 +279,7 @@ async function cargarRepartidores(){
   const dbReal=window.firebaseDB;
   const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
   const baseReal=dbReal?._databaseId?.database||'no disponible';
-  const ruta='repartidores/'+uidPrueba;
+  const ruta='Repartidores/'+uidPrueba;
   let directoEstado='NO EJECUTADO';
   let directoData=null;
   let listadoEstado='NO EJECUTADO';
@@ -290,7 +290,7 @@ async function cargarRepartidores(){
 
   // Prueba 1: lectura puntual del documento conocido.
   try{
-    const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'repartidores',uidPrueba));
+    const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'Repartidores',uidPrueba));
     if(directo.exists()){
       directoEstado='ENCONTRADO';
       directoData=directo.data();
@@ -305,7 +305,7 @@ async function cargarRepartidores(){
 
   // Prueba 2: listado de la colección, independiente de la lectura puntual.
   try{
-    const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'repartidores'));
+    const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'Repartidores'));
     const todos=snap.docs.map(d=>({uid:d.id,...d.data()}));
     total=todos.length;
     repartidoresCache=todos.filter(r=>r.activo===true);
@@ -327,7 +327,7 @@ async function cargarRepartidores(){
     const bodyDoc=await rDoc.json().catch(()=>({}));
     restDirecto=rDoc.status===200?'ENCONTRADO':'HTTP '+rDoc.status;
     if(rDoc.status!==200) restDetalle='documento: '+(bodyDoc.error?.status||bodyDoc.error?.message||rDoc.statusText);
-    const rQuery=await fetch(baseUrl+':runQuery',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'repartidores'}],limit:10}})});
+    const rQuery=await fetch(baseUrl+':runQuery',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'Repartidores'}],limit:10}})});
     const bodyQuery=await rQuery.json().catch(()=>({}));
     if(rQuery.ok) restListado='OK ('+(Array.isArray(bodyQuery)?bodyQuery.filter(x=>x.document).length:0)+' documentos en muestra)';
     else { restListado='HTTP '+rQuery.status; restDetalle+=(restDetalle?' / ':'')+'listado: '+(bodyQuery.error?.status||bodyQuery.error?.message||rQuery.statusText); }
@@ -335,7 +335,7 @@ async function cargarRepartidores(){
     const bodyCollection=await rCollection.json().catch(()=>({}));
     const idsCollection=Array.isArray(bodyCollection.documents)?bodyCollection.documents.map(d=>d.name.split('/').pop()):[];
     if(diag) diag.textContent += ' | REST GET colección '+(rCollection.ok?'OK':'HTTP '+rCollection.status)+' | cantidad '+idsCollection.length+' | IDs '+(idsCollection.length?idsCollection.join(', '):'ninguno');
-    console.info('AUREO REST GET colección repartidores:',{status:rCollection.status,ids:idsCollection,error:bodyCollection.error?.message||''});
+    console.info('AUREO REST GET colección Repartidores:',{status:rCollection.status,ids:idsCollection,error:bodyCollection.error?.message||''});
   }catch(err){ restDirecto='ERROR '+(err.message||String(err)); restDetalle=err.message||String(err); }
 
   console.info('AUREO diagnóstico Firestore repartidores:',{
