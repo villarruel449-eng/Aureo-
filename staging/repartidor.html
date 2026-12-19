@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AUREO · Repartidor STAGING</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#080808;color:#eee;font:16px Arial,sans-serif}.banner{background:#8c1d1d;text-align:center;padding:13px;font-weight:bold;letter-spacing:3px}.wrap{max-width:680px;margin:28px auto;padding:18px}.brand{text-align:center;color:#d9b83e;font: bold 38px Georgia;margin:22px}.card{border:1px solid #51451c;border-radius:16px;background:#151515;padding:20px;margin:16px 0}h2{color:#d9b83e}input,button{width:100%;padding:14px;border-radius:9px;margin:7px 0;font-size:16px}input{background:#222;color:white;border:1px solid #555}button{background:#d9b83e;color:#111;border:0;font-weight:bold}button.secondary{background:#333;color:#fff}button:disabled{opacity:.45}small,.muted{color:#aaa}.order{border-top:1px solid #444;padding:14px 0}.status{color:#d9b83e}.hidden{display:none}.notice{padding:12px;background:#242015;border-radius:8px;color:#e6d58c}
+</style>
+</head>
+<body>
+<div class="banner">ENTORNO DE PRUEBAS · STAGING</div>
+<div class="wrap"><div class="brand">A U R E O<br><small>PORTAL DEL REPARTIDOR</small></div>
+<section class="card" id="login">
+<h2>Acceso del repartidor</h2>
+<p class="muted">Ingresá con la cuenta individual creada por administración.</p>
+<input id="email" type="email" autocomplete="username" placeholder="Correo electrónico">
+<input id="password" type="password" autocomplete="current-password" placeholder="Contraseña">
+<button id="loginBtn">Iniciar sesión</button><p id="loginMsg" class="muted"></p>
+</section>
+<section class="card hidden" id="panel">
+<div>Sesión: <b id="who"></b> <button class="secondary" id="logoutBtn">Cerrar sesión</button></div>
+<h2>Mis entregas asignadas</h2><button class="secondary" id="refreshBtn">Actualizar pedidos</button>
+<div id="orders" class="muted">Cargando...</div>
+<p class="notice">El GPS se comparte únicamente después de tocar “Iniciar viaje”. Mantené esta pantalla abierta durante la prueba. El seguimiento continuo con pantalla apagada requiere el APK nativo del repartidor.</p>
+</section>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig={
+ apiKey:"AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk",
+ authDomain:"aureo-staging-52143.firebaseapp.com",
+ projectId:"aureo-staging-52143",
+ storageBucket:"aureo-staging-52143.firebasestorage.app",
+ messagingSenderId:"84589951409",
+ appId:"1:84589951409:web:d9671cdb32b98c5c23e590"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+// URL del Worker de STAGING: completar luego del despliegue en Cloudflare.
+const DELIVERY_API="https://aureo-delivery-staging.villarruel449.workers.dev";
+const $=id=>document.getElementById(id);
+let activeWatch=null,activeOrder=null;
+function msg(t){$('loginMsg').textContent=t}
+$('loginBtn').onclick=async()=>{msg('Verificando acceso...');try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);msg('')}catch(e){msg('No se pudo iniciar sesión: '+e.message)}};
+$('logoutBtn').onclick=()=>auth.signOut();
+$('refreshBtn').onclick=loadOrders;
+auth.onAuthStateChanged(user=>{ $('login').classList.toggle('hidden',!!user);$('panel').classList.toggle('hidden',!user);if(user){$('who').textContent=user.email||user.uid;loadOrders()}else{stopGps()}});
+async function loadOrders(){
+ const user=auth.currentUser;if(!user)return;
+ $('orders').textContent='Buscando entregas...';
+ try{
+  const snap=await db.collection('pedidos').where('repartidorUid','==',user.uid).get();
+  if(snap.empty){$('orders').textContent='No tenés pedidos asignados todavía.';return}
+  $('orders').innerHTML='';
+  snap.forEach(doc=>{const d=doc.data(),el=document.createElement('div');el.className='order';
+   const title=document.createElement('b');title.textContent='Pedido '+doc.id;
+   const detail=document.createElement('p');detail.textContent=(d.direccion||'Dirección no disponible')+' · Estado: '+(d.estado||'');
+   const start=document.createElement('button');start.textContent='Iniciar viaje y compartir GPS';start.onclick=()=>startGps(doc.id,d);
+   const code=document.createElement('input');code.inputMode='numeric';code.maxLength=6;code.placeholder='Código de entrega (6 dígitos)';
+   const finish=document.createElement('button');finish.className='secondary';finish.textContent='Validar código y cerrar entrega';finish.onclick=()=>finishOrder(doc.id,code.value);
+   el.append(title,detail,start,code,finish);$('orders').appendChild(el);
+  });
+ }catch(e){$('orders').textContent='No se pudieron cargar pedidos: '+e.message}
+}
+function startGps(id,data){
+ if(!navigator.geolocation){alert('Este dispositivo no ofrece geolocalización.');return}
+ if(!data.trackingToken){alert('Este pedido no tiene token de seguimiento.');return}
+ stopGps();activeOrder={id,token:data.trackingToken};
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  try{await db.collection('pedidos').doc(id).update({estado:'en_camino',salidaMs:Date.now()});await publish(pos);activeWatch=navigator.geolocation.watchPosition(p=>publish(p),e=>alert('Error GPS: '+e.message),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
+  catch(e){alert('No se pudo iniciar el viaje: '+e.message);stopGps()}
+ },e=>alert('No se pudo obtener GPS: '+e.message),{enableHighAccuracy:true,timeout:20000});
+}
+async function publish(pos){
+ if(!activeOrder)return;const lat=pos.coords.latitude,lng=pos.coords.longitude,ts=Date.now();
+ await db.collection('pedidos').doc(activeOrder.id).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts});
+ await db.collection('seguimientos').doc(activeOrder.token).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts,estado:'en_camino'});
+}
+async function finishOrder(id,code){
+ if(!/^[0-9]{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
+ try{if(DELIVERY_API.includes('REEMPLAZAR-CON-URL'))throw new Error('Falta publicar el validador Cloudflare y configurar su URL.');const idToken=await auth.currentUser.getIdToken(true);const response=await fetch(DELIVERY_API,{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+idToken},body:JSON.stringify({pedidoId:id,codigo:code})});const result=await response.json();if(!response.ok)throw new Error(result.error||'No se pudo validar.');stopGps();alert('Entrega confirmada correctamente.');loadOrders()}
+ catch(e){alert('No se pudo confirmar la entrega: '+(e.message||'Código incorrecto o pedido no asignado.'))}
+}
+function stopGps(){if(activeWatch!==null){navigator.geolocation.clearWatch(activeWatch);activeWatch=null}activeOrder=null}
+</script>
+</body></html>
