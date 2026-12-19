@@ -241,7 +241,7 @@ async function mostrarPanel(user){
     diag.textContent='Proyecto: aureo-staging-52143 | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
     console.error('Diagnóstico admins:',err);
   }
-  await cargarRepartidores();
+  await cargarrepartidores();
   iniciarEscucha();
 }
 
@@ -273,13 +273,13 @@ function bloqueUbicacionCliente(p){
 }
 
 
-async function cargarRepartidores(){
+async function cargarrepartidores(){
   const diag=document.getElementById('firebaseDiag');
   const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
   const dbReal=window.firebaseDB;
   const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
   const baseReal=dbReal?._databaseId?.database||'no disponible';
-  const ruta='Repartidores/'+uidPrueba;
+  const ruta='repartidores/'+uidPrueba;
   let directoEstado='NO EJECUTADO';
   let directoData=null;
   let listadoEstado='NO EJECUTADO';
@@ -290,7 +290,7 @@ async function cargarRepartidores(){
 
   // Prueba 1: lectura puntual del documento conocido.
   try{
-    const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'Repartidores',uidPrueba));
+    const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'repartidores',uidPrueba));
     if(directo.exists()){
       directoEstado='ENCONTRADO';
       directoData=directo.data();
@@ -305,7 +305,7 @@ async function cargarRepartidores(){
 
   // Prueba 2: listado de la colección, independiente de la lectura puntual.
   try{
-    const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'Repartidores'));
+    const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'repartidores'));
     const todos=snap.docs.map(d=>({uid:d.id,...d.data()}));
     total=todos.length;
     repartidoresCache=todos.filter(r=>r.activo===true);
@@ -327,15 +327,15 @@ async function cargarRepartidores(){
     const bodyDoc=await rDoc.json().catch(()=>({}));
     restDirecto=rDoc.status===200?'ENCONTRADO':'HTTP '+rDoc.status;
     if(rDoc.status!==200) restDetalle='documento: '+(bodyDoc.error?.status||bodyDoc.error?.message||rDoc.statusText);
-    const rQuery=await fetch(baseUrl+':runQuery',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'Repartidores'}],limit:10}})});
+    const rQuery=await fetch(baseUrl+':runQuery',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'repartidores'}],limit:10}})});
     const bodyQuery=await rQuery.json().catch(()=>({}));
     if(rQuery.ok) restListado='OK ('+(Array.isArray(bodyQuery)?bodyQuery.filter(x=>x.document).length:0)+' documentos en muestra)';
     else { restListado='HTTP '+rQuery.status; restDetalle+=(restDetalle?' / ':'')+'listado: '+(bodyQuery.error?.status||bodyQuery.error?.message||rQuery.statusText); }
-    const rCollection=await fetch(baseUrl+'/Repartidores?pageSize=100',{headers});
+    const rCollection=await fetch(baseUrl+'/repartidores?pageSize=100',{headers});
     const bodyCollection=await rCollection.json().catch(()=>({}));
     const idsCollection=Array.isArray(bodyCollection.documents)?bodyCollection.documents.map(d=>d.name.split('/').pop()):[];
     if(diag) diag.textContent += ' | REST GET colección '+(rCollection.ok?'OK':'HTTP '+rCollection.status)+' | cantidad '+idsCollection.length+' | IDs '+(idsCollection.length?idsCollection.join(', '):'ninguno');
-    console.info('AUREO REST GET colección Repartidores:',{status:rCollection.status,ids:idsCollection,error:bodyCollection.error?.message||''});
+    console.info('AUREO REST GET colección repartidores:',{status:rCollection.status,ids:idsCollection,error:bodyCollection.error?.message||''});
   }catch(err){ restDirecto='ERROR '+(err.message||String(err)); restDetalle=err.message||String(err); }
 
   console.info('AUREO diagnóstico Firestore repartidores:',{
@@ -361,7 +361,7 @@ async function cargarRepartidores(){
   if(listadoEstado==='OK') renderTodo();
   if(errores.length) mostrarToast('Diagnóstico de repartidores: '+errores.join(' / '));
 }
-function opcionesRepartidores(asignadoUid){
+function opcionesrepartidores(asignadoUid){
   const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
   const opciones=['<option value="">Sin asignar</option>'];
   repartidoresCache.forEach(r=>{
@@ -431,7 +431,7 @@ function renderTodo(){
         <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
         <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
         ${bloqueUbicacionCliente(p)}
-        <div class="asignacion-box"><label>ASIGNAR REPARTIDOR</label><select class="asignacion-select" onchange="asignarRepartidor('${p.id}',this.value)">${opcionesRepartidores(p.repartidorUid||'')}</select><div style="font-size:10px;color:var(--text-dim);margin-top:7px">Solo aparecen repartidores con cuenta activa en STAGING.</div></div>
+        <div class="asignacion-box"><label>ASIGNAR REPARTIDOR</label><select class="asignacion-select" onchange="asignarRepartidor('${p.id}',this.value)">${opcionesrepartidores(p.repartidorUid||'')}</select><div style="font-size:10px;color:var(--text-dim);margin-top:7px">Solo aparecen repartidores con cuenta activa en STAGING.</div></div>
         <div style="margin:10px 0">
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}
         </div>
