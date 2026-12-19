@@ -315,13 +315,17 @@ async function cargarrepartidores(){
       repartidoresCache=todos.filter(r=>r.activo===true);
       const registroPrueba=todos.find(r=>r.uid===uidPrueba);
       const origenes=rutas.map(r=>r+': '+(snapshots[r]?.size??'…')).join(' | ');
+      const estadoPrueba=registroPrueba
+        ? ' · activo='+JSON.stringify(registroPrueba.activo)+' ('+typeof registroPrueba.activo+') · campos='+Object.keys(registroPrueba).filter(k=>k!=='uid'&&k!=='_coleccionOrigen').join(',')
+        : '';
       if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
         ' · Base '+baseReal+
         ' · GET sin espacio: '+resultadosGet['repartidores']+
         ' · GET con espacio final: '+resultadosGet['repartidores ']+
         ' · Listado: '+origenes+
-        ' · Activos: '+repartidoresCache.length+
-        ' · UID: '+(registroPrueba?'ENCONTRADO en «'+registroPrueba._coleccionOrigen+'»':'NO ENCONTRADO');
+        ' · Activos booleanos: '+repartidoresCache.length+
+        ' · UID: '+(registroPrueba?'ENCONTRADO en «'+registroPrueba._coleccionOrigen+'»':'NO ENCONTRADO')+
+        estadoPrueba;
       console.info('AUREO diagnóstico de rutas repartidores:',{
         projectId:proyectoReal,databaseId:baseReal,getDirecto:resultadosGet,
         listados:Object.fromEntries(rutas.map(r=>[r,snapshots[r]?.size??null])),
