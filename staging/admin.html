@@ -276,11 +276,14 @@ function bloqueUbicacionCliente(p){
 async function cargarRepartidores(){
   const diag=document.getElementById('firebaseDiag');
   try{
+    const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
+    const directo=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'repartidores',uidPrueba));
     const snap=await window.firebaseGetDocs(window.firebaseCollection(window.firebaseDB,'repartidores'));
     const todos=snap.docs.map(d=>({uid:d.id,...d.data()}));
     repartidoresCache=todos.filter(r=>r.activo===true);
-    console.info('AUREO diagnóstico repartidores:',{proyecto:'aureo-staging-52143',total:todos.length,activos:repartidoresCache.length,registros:todos.map(r=>({uid:r.uid,activo:r.activo,tipoActivo:typeof r.activo,email:r.email||r.correo||''}))});
-    if(diag) diag.textContent += ' | Repartidores leídos: '+todos.length+' | Activos: '+repartidoresCache.length+' | UID buscado Rf1RelKkmcSZj6BNfnuNnctDJyU2: '+(todos.some(r=>r.uid==='Rf1RelKkmcSZj6BNfnuNnctDJyU2')?'ENCONTRADO':'NO ENCONTRADO');
+    const directoData=directo.exists()?directo.data():null;
+    console.info('AUREO diagnóstico repartidores:',{proyecto:'aureo-staging-52143',directoEncontrado:directo.exists(),directoData,total:todos.length,activos:repartidoresCache.length,registros:todos.map(r=>({uid:r.uid,activo:r.activo,tipoActivo:typeof r.activo,email:r.email||r.correo||''}))});
+    if(diag) diag.textContent += ' | Documento UID directo: '+(directo.exists()?'ENCONTRADO':'NO ENCONTRADO')+' | activo: '+(directoData?String(directoData.activo)+' ('+typeof directoData.activo+')':'sin datos')+' | Repartidores listados: '+todos.length+' | Activos: '+repartidoresCache.length;
   }catch(err){
     console.error('No se pudieron cargar repartidores:',err);
     repartidoresCache=[];
