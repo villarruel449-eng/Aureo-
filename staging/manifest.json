@@ -1,0 +1,11 @@
+{
+  "name":"AUREO STAGING",
+  "short_name":"AUREO TEST",
+  "id":"./",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "orientation":"portrait",
+  "background_color":"#0A0A0A",
+  "theme_color":"#D4AF37"
+}
