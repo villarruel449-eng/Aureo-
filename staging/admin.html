@@ -196,6 +196,7 @@ let pedidosCache=[];
 let repartidoresCache=[];
 let filtroActual='todos';
 let unsubscribe=null;
+let unsubscribeRepartidores=null;
 
 async function login(){
   const email=document.getElementById('loginUser').value.trim();
@@ -222,6 +223,7 @@ async function login(){
 
 async function logout(){
   if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+  if(unsubscribeRepartidores){ unsubscribeRepartidores(); unsubscribeRepartidores=null; }
   try{ if(window.firebaseSignOut) await window.firebaseSignOut(); }
   catch(err){ console.error('Error al cerrar sesión:',err); }
 }
@@ -252,6 +254,7 @@ window.addEventListener('aureoAuthChanged', e=>{
     document.getElementById('loginScreen').style.display='flex';
     document.getElementById('panel').style.display='none';
     if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+    if(unsubscribeRepartidores){ unsubscribeRepartidores(); unsubscribeRepartidores=null; }
   }
 });
 
@@ -273,93 +276,77 @@ function bloqueUbicacionCliente(p){
 }
 
 
-async function cargarrepartidores(){
+function cargarrepartidores(){
   const diag=document.getElementById('firebaseDiag');
   const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
   const dbReal=window.firebaseDB;
   const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
   const baseReal=dbReal?._databaseId?.database||'no disponible';
-  const ruta='repartidores/'+uidPrueba;
-  let directoEstado='NO EJECUTADO';
-  let directoData=null;
-  let listadoEstado='NO EJECUTADO';
-  let total=0;
-  let activos=0;
-  const errores=[];
+
+  // La colección en tiempo real es la fuente de verdad para el selector.
+  // Así el panel y el selector usan exactamente los mismos documentos.
+  if(unsubscribeRepartidores){
+    unsubscribeRepartidores();
+    unsubscribeRepartidores=null;
+  }
   repartidoresCache=[];
+  if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+' · Base '+baseReal+' · Consultando colección repartidores…';
 
-  // Prueba 1: lectura puntual del documento conocido.
-  try{
-    const directo=await window.firebaseGetDoc(window.firebaseDoc(dbReal,'repartidores',uidPrueba));
-    if(directo.exists()){
-      directoEstado='ENCONTRADO';
-      directoData=directo.data();
-    }else{
-      directoEstado='NO ENCONTRADO';
+  return new Promise(resolve=>{
+    let primeraRespuesta=true;
+    try{
+      unsubscribeRepartidores=window.firebaseOnSnapshot(
+        window.firebaseCollection(dbReal,'repartidores'),
+        snapshot=>{
+          const todos=snapshot.docs.map(d=>({uid:d.id,...d.data()}));
+          repartidoresCache=todos.filter(r=>r.activo===true);
+          const registroPrueba=todos.find(r=>r.uid===uidPrueba);
+          const origen=snapshot.metadata?.fromCache?'caché local':'servidor Firestore';
+          if(diag){
+            diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
+              ' · Base '+baseReal+
+              ' · Colección repartidores: '+todos.length+' documento(s)'+
+              ' · Activos: '+repartidoresCache.length+
+              ' · UID de prueba: '+(registroPrueba?'ENCONTRADO':'NO ESTÁ EN LA COLECCIÓN')+
+              (registroPrueba?' · activo: '+String(registroPrueba.activo)+' ('+typeof registroPrueba.activo+')':'')+
+              ' · Fuente: '+origen;
+          }
+          console.info('AUREO repartidores (snapshot):',{
+            projectId:proyectoReal,
+            databaseId:baseReal,
+            totalDocumentos:todos.length,
+            activos:repartidoresCache.length,
+            uidPruebaEncontrado:!!registroPrueba,
+            datosUidPrueba:registroPrueba||null,
+            fromCache:snapshot.metadata?.fromCache
+          });
+          renderTodo();
+          if(primeraRespuesta){
+            primeraRespuesta=false;
+            resolve();
+          }
+        },
+        error=>{
+          console.error('AUREO: no se pudo escuchar la colección repartidores:',error);
+          if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
+            ' · Base '+baseReal+
+            ' · Error leyendo repartidores: '+(error.code||error.message);
+          mostrarToast('No se pudieron cargar repartidores: '+(error.code||error.message));
+          if(primeraRespuesta){
+            primeraRespuesta=false;
+            resolve();
+          }
+        }
+      );
+    }catch(error){
+      console.error('AUREO: error iniciando escucha de repartidores:',error);
+      if(diag) diag.textContent='STAGING AUREO · Error iniciando repartidores: '+(error.code||error.message);
+      if(primeraRespuesta){
+        primeraRespuesta=false;
+        resolve();
+      }
     }
-  }catch(err){
-    directoEstado='ERROR '+(err.code||err.message);
-    errores.push('lectura directa: '+(err.code||err.message));
-    console.error('AUREO: error en lectura directa de repartidor:',err);
-  }
-
-  // Prueba 2: listado de la colección, independiente de la lectura puntual.
-  try{
-    const snap=await window.firebaseGetDocs(window.firebaseCollection(dbReal,'repartidores'));
-    const todos=snap.docs.map(d=>({uid:d.id,...d.data()}));
-    total=todos.length;
-    repartidoresCache=todos.filter(r=>r.activo===true);
-    activos=repartidoresCache.length;
-    listadoEstado='OK';
-  }catch(err){
-    listadoEstado='ERROR '+(err.code||err.message);
-    errores.push('listado: '+(err.code||err.message));
-    console.error('AUREO: error listando repartidores:',err);
-  }
-
-  // Comparación independiente mediante la API REST autenticada de Firestore.
-  let restDirecto='NO EJECUTADO', restListado='NO EJECUTADO', restDetalle='';
-  try{
-    const token=await window.firebaseAuth.currentUser.getIdToken(true);
-    const baseUrl='https://firestore.googleapis.com/v1/projects/'+proyectoReal+'/databases/'+encodeURIComponent(baseReal)+'/documents';
-    const headers={Authorization:'Bearer '+token};
-    const rDoc=await fetch(baseUrl+'/'+ruta,{headers});
-    const bodyDoc=await rDoc.json().catch(()=>({}));
-    restDirecto=rDoc.status===200?'ENCONTRADO':'HTTP '+rDoc.status;
-    if(rDoc.status!==200) restDetalle='documento: '+(bodyDoc.error?.status||bodyDoc.error?.message||rDoc.statusText);
-    const rQuery=await fetch(baseUrl+':runQuery',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'repartidores'}],limit:10}})});
-    const bodyQuery=await rQuery.json().catch(()=>({}));
-    if(rQuery.ok) restListado='OK ('+(Array.isArray(bodyQuery)?bodyQuery.filter(x=>x.document).length:0)+' documentos en muestra)';
-    else { restListado='HTTP '+rQuery.status; restDetalle+=(restDetalle?' / ':'')+'listado: '+(bodyQuery.error?.status||bodyQuery.error?.message||rQuery.statusText); }
-    const rCollection=await fetch(baseUrl+'/repartidores?pageSize=100',{headers});
-    const bodyCollection=await rCollection.json().catch(()=>({}));
-    const idsCollection=Array.isArray(bodyCollection.documents)?bodyCollection.documents.map(d=>d.name.split('/').pop()):[];
-    if(diag) diag.textContent += ' | REST GET colección '+(rCollection.ok?'OK':'HTTP '+rCollection.status)+' | cantidad '+idsCollection.length+' | IDs '+(idsCollection.length?idsCollection.join(', '):'ninguno');
-    console.info('AUREO REST GET colección repartidores:',{status:rCollection.status,ids:idsCollection,error:bodyCollection.error?.message||''});
-  }catch(err){ restDirecto='ERROR '+(err.message||String(err)); restDetalle=err.message||String(err); }
-
-  console.info('AUREO diagnóstico Firestore repartidores:',{
-    proyecto:proyectoReal,base:baseReal,ruta,
-    lecturaDirecta:directoEstado,datosDirectos:directoData,
-    listado:listadoEstado,total,activos,
-    errores
   });
-
-  if(diag){
-    diag.textContent += ' | Firestore repartidores: proyecto '+proyectoReal+
-      ' | base '+baseReal+
-      ' | lectura directa '+directoEstado+
-      ' | listado '+listadoEstado+
-      ' | documentos '+total+
-      ' | activos '+activos+
-      (directoData?' | activo del UID probado '+String(directoData.activo)+' ('+typeof directoData.activo+')':'')+
-      (errores.length?' | DETALLE: '+errores.join(' / '):'');
-  }
-
-  if(diag) diag.textContent += ' | REST documento '+restDirecto+' | REST listado '+restListado+(restDetalle?' | DETALLE REST: '+restDetalle:'');
-  // Si el listado funcionó, los repartidores activos se reflejan en los selectores.
-  if(listadoEstado==='OK') renderTodo();
-  if(errores.length) mostrarToast('Diagnóstico de repartidores: '+errores.join(' / '));
 }
 function opcionesrepartidores(asignadoUid){
   const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
