@@ -346,7 +346,7 @@
       });
       await batch.commit();
 
-      const linkSeguir=new URL('seguimiento-staging.html?token='+trackingToken,location.href).href;
+      const linkSeguir=new URL('seguimiento.html?token='+trackingToken,location.href).href;
       try{localStorage.setItem('aureo_ultimo_pedido',linkSeguir);}catch(e){}
       let resumen='';
       for(const [item,qty] of Object.entries(lista)){resumen+=`• ${qty}x ${item}\n`;}
