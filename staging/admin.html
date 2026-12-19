@@ -317,6 +317,22 @@ async function cargarRepartidores(){
     console.error('AUREO: error listando repartidores:',err);
   }
 
+  // Comparación independiente mediante la API REST autenticada de Firestore.
+  let restDirecto='NO EJECUTADO', restListado='NO EJECUTADO', restDetalle='';
+  try{
+    const token=await window.firebaseAuth.currentUser.getIdToken(true);
+    const baseUrl='https://firestore.googleapis.com/v1/projects/'+proyectoReal+'/databases/'+encodeURIComponent(baseReal)+'/documents';
+    const headers={Authorization:'Bearer '+token};
+    const rDoc=await fetch(baseUrl+'/'+ruta,{headers});
+    const bodyDoc=await rDoc.json().catch(()=>({}));
+    restDirecto=rDoc.status===200?'ENCONTRADO':'HTTP '+rDoc.status;
+    if(rDoc.status!==200) restDetalle='documento: '+(bodyDoc.error?.status||bodyDoc.error?.message||rDoc.statusText);
+    const rQuery=await fetch(baseUrl+':runQuery',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'repartidores'}],limit:10}})});
+    const bodyQuery=await rQuery.json().catch(()=>({}));
+    if(rQuery.ok) restListado='OK ('+(Array.isArray(bodyQuery)?bodyQuery.filter(x=>x.document).length:0)+' documentos en muestra)';
+    else { restListado='HTTP '+rQuery.status; restDetalle+=(restDetalle?' / ':'')+'listado: '+(bodyQuery.error?.status||bodyQuery.error?.message||rQuery.statusText); }
+  }catch(err){ restDirecto='ERROR '+(err.message||String(err)); restDetalle=err.message||String(err); }
+
   console.info('AUREO diagnóstico Firestore repartidores:',{
     proyecto:proyectoReal,base:baseReal,ruta,
     lecturaDirecta:directoEstado,datosDirectos:directoData,
@@ -335,6 +351,7 @@ async function cargarRepartidores(){
       (errores.length?' | DETALLE: '+errores.join(' / '):'');
   }
 
+  if(diag) diag.textContent += ' | REST documento '+restDirecto+' | REST listado '+restListado+(restDetalle?' | DETALLE REST: '+restDetalle:'');
   // Si el listado funcionó, los repartidores activos se reflejan en los selectores.
   if(listadoEstado==='OK') renderTodo();
   if(errores.length) mostrarToast('Diagnóstico de repartidores: '+errores.join(' / '));
