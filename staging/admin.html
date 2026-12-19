@@ -276,21 +276,40 @@ function bloqueUbicacionCliente(p){
 }
 
 
-function cargarrepartidores(){
+async function cargarrepartidores(){
   const diag=document.getElementById('firebaseDiag');
   const uidPrueba='Rf1RelKkmcSZj6BNfnuNnctDJyU2';
   const dbReal=window.firebaseDB;
   const proyectoReal=dbReal?.app?.options?.projectId||'desconocido';
   const baseReal=dbReal?._databaseId?.database||'no disponible';
 
-  // La colección en tiempo real es la fuente de verdad para el selector.
-  // Así el panel y el selector usan exactamente los mismos documentos.
+  // Prueba independiente de lectura puntual: distingue un problema de
+  // lectura del documento de un problema al listar la colección.
+  let resultadoGetDirecto='NO VERIFICADO';
+  try{
+    const docPrueba=await window.firebaseGetDoc(
+      window.firebaseDoc(dbReal,'repartidores',uidPrueba)
+    );
+    resultadoGetDirecto=docPrueba.exists()?'ENCONTRADO':'NO EXISTE';
+    console.info('AUREO diagnóstico GET directo repartidor:',{
+      projectId:proyectoReal,
+      databaseId:baseReal,
+      path:'repartidores/'+uidPrueba,
+      exists:docPrueba.exists(),
+      data:docPrueba.exists()?docPrueba.data():null
+    });
+  }catch(error){
+    resultadoGetDirecto='ERROR '+(error.code||error.message);
+    console.error('AUREO diagnóstico GET directo repartidor:',error);
+  }
+
+  // La escucha de la colección sigue siendo la fuente de verdad del selector.
   if(unsubscribeRepartidores){
     unsubscribeRepartidores();
     unsubscribeRepartidores=null;
   }
   repartidoresCache=[];
-  if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+' · Base '+baseReal+' · Consultando colección repartidores…';
+  if(diag) diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+' · Base '+baseReal+' · GET directo: '+resultadoGetDirecto+' · Consultando colección…';
 
   return new Promise(resolve=>{
     let primeraRespuesta=true;
@@ -305,9 +324,10 @@ function cargarrepartidores(){
           if(diag){
             diag.textContent='STAGING AUREO · Proyecto '+proyectoReal+
               ' · Base '+baseReal+
+              ' · GET directo: '+resultadoGetDirecto+
               ' · Colección repartidores: '+todos.length+' documento(s)'+
               ' · Activos: '+repartidoresCache.length+
-              ' · UID de prueba: '+(registroPrueba?'ENCONTRADO':'NO ESTÁ EN LA COLECCIÓN')+
+              ' · UID de prueba en listado: '+(registroPrueba?'ENCONTRADO':'NO ESTÁ EN LA COLECCIÓN')+
               (registroPrueba?' · activo: '+String(registroPrueba.activo)+' ('+typeof registroPrueba.activo+')':'')+
               ' · Fuente: '+origen;
           }
