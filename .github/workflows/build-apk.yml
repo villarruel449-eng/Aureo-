@@ -6,6 +6,14 @@ on:
     paths:
       - '.github/workflows/build-apk.yml'
       - 'android/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'android/**'
+      - 'functions/**'
+      - 'firestore.rules'
+      - 'firebase.json'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +34,15 @@ jobs:
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Firebase Functions dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: functions
+      - name: Check Firebase Functions syntax
+        run: node --check functions/index.js
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
