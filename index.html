@@ -171,53 +171,8 @@
     <div style="font-size:10px;color:#aaa;line-height:1.6;margin-top:8px">En esta etapa de pruebas, la selección registra el medio elegido. Los cobros digitales se habilitarán cuando se conecten y verifiquen las cuentas de pago.</div>
   </div>
 
-  <div class="section-title"><span>Comidas</span></div>
-  <div class="products-grid">
-    <div class="product-card" onclick="sumar('Burger', 15000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#2d5a27,#4a8f3f)"></div>
-      <span class="emoji">🍔</span><div class="name">Burger</div><div class="price">$15.000</div>
-      <div class="badge" id="badge-Burger">0</div>
-    </div>
-    <div class="product-card" onclick="sumar('Pizza', 10000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#b33,#e84040)"></div>
-      <span class="emoji">🍕</span><div class="name">Pizza</div><div class="price">$10.000</div>
-      <div class="badge" id="badge-Pizza">0</div>
-    </div>
-    <div class="product-card" onclick="sumar('Donuts', 8000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#c44,#e06080)"></div>
-      <span class="emoji">🍩</span><div class="name">Donuts</div><div class="price">$8.000</div>
-      <div class="badge" id="badge-Donuts">0</div>
-    </div>
-    <div class="product-card" onclick="sumar('Papas Fritas', 5000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#c8a000,#D4AF37)"></div>
-      <span class="emoji">🍟</span><div class="name">Papas Fritas</div><div class="price">$5.000</div>
-      <div class="badge" id="badge-Papas Fritas">0</div>
-    </div>
-  </div>
-
-  <div class="section-title"><span>Bebidas</span></div>
-  <div class="products-grid">
-    <div class="product-card" onclick="sumar('Coca Cola', 4000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#990000,#cc1111)"></div>
-      <span class="emoji">🥤</span><div class="name">Coca Cola</div><div class="price">$4.000</div>
-      <div class="badge" id="badge-Coca Cola">0</div>
-    </div>
-    <div class="product-card" onclick="sumar('Fanta', 4000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#cc6600,#ff8c00)"></div>
-      <span class="emoji">🍊</span><div class="name">Fanta</div><div class="price">$4.000</div>
-      <div class="badge" id="badge-Fanta">0</div>
-    </div>
-    <div class="product-card" onclick="sumar('Lima Limón', 4000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#7db800,#aaee00)"></div>
-      <span class="emoji">🍋</span><div class="name">Lima Limón</div><div class="price">$4.000</div>
-      <div class="badge" id="badge-Lima Limón">0</div>
-    </div>
-    <div class="product-card" onclick="sumar('Café', 5000, this)">
-      <div class="accent-bar" style="background:linear-gradient(90deg,#3d1f0d,#6b3a1f)"></div>
-      <span class="emoji">☕</span><div class="name">Café</div><div class="price">$5.000</div>
-      <div class="badge" id="badge-Café">0</div>
-    </div>
-  </div>
+  <div class="section-title"><span>Menú AUREO</span></div>
+  <div id="catalogoCliente"><div class="empty">Cargando menú...</div></div>
 
   <div class="section-title"><span>Tu pedido</span></div>
   <div class="summary-box" id="summaryBox">
@@ -239,8 +194,202 @@
   let lista = {};
   let total = 0;
   let enviando = false;
+  let catalogoCache = [];
 
-  function formatPrice(n){ return '$'+n.toLocaleString('es-AR'); }
+  function formatPrice(n){ return '
+
+  function crearTokenSeguimiento(){
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function sumarProducto(id, card){
+    const product=catalogoCache.find(p=>p.id===id);
+    if(!product)return;
+    if((lista[id]||0)>=20){mostrarToast('Máximo 20 unidades por producto');return;}
+    lista[id]=(lista[id]||0)+1;
+    total=catalogoCache.reduce((sum,p)=>sum+(lista[p.id]||0)*Number(p.precio||0),0);
+    const badge=document.getElementById('badge-'+id);if(badge)badge.textContent=lista[id];
+    if(card)card.classList.add('has-items');
+    const tb=document.getElementById('totalBadge');tb.textContent=formatPrice(total);
+    tb.classList.remove('pulse');void tb.offsetWidth;tb.classList.add('pulse');
+    actualizarResumen();mostrarToast('✦ '+product.nombre+' añadido');
+  }
+
+  function actualizarResumen(){
+    const box=document.getElementById('summaryBox');
+    const items=document.getElementById('summaryItems');
+    if(Object.keys(lista).length===0){ box.classList.remove('visible'); return; }
+    box.classList.add('visible');
+    items.innerHTML='';
+    for(const [id, qty] of Object.entries(lista)){
+      const product=catalogoCache.find(p=>p.id===id);
+      if(!product)continue;
+      const d=document.createElement('div');d.className='summary-item';
+      d.textContent=qty+'x '+product.nombre;items.appendChild(d);
+    }
+    const td=document.createElement('div');
+    td.className='summary-item';
+    td.style.cssText='font-weight:600;color:#F0EAD6;margin-top:8px;padding-top:8px;border-top:1px solid rgba(212,175,55,0.2);border-bottom:none;';
+    td.innerHTML=`<span style="letter-spacing:2px;font-size:10px;text-transform:uppercase">TOTAL</span><span style="color:#D4AF37;font-family:'Playfair Display',serif;font-size:16px;">${formatPrice(total)}</span>`;
+    items.appendChild(td);
+  }
+
+  function limpiarPedido(){
+    lista={}; total=0;
+    document.querySelectorAll('.product-card').forEach(c=>c.classList.remove('has-items'));
+    document.querySelectorAll('.badge').forEach(b=>b.textContent='0');
+    document.getElementById('totalBadge').textContent='$0';
+    document.getElementById('summaryBox').classList.remove('visible');
+    mostrarToast('Pedido vaciado');
+  }
+
+  async function enviarTicket(){
+    if(enviando) return;
+    const nombre=document.getElementById('nombre').value.trim();
+    const direccion=document.getElementById('direccion').value.trim();
+    if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
+    if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
+    const telefono = document.getElementById('telefono').value.replace(/\D/g,'');
+    if(!/^549[0-9]{10}$/.test(telefono)){ mostrarToast('⚠ Ingresá un WhatsApp válido con código de área'); return; }
+    if(total===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
+    if(!window.firebaseReady){ mostrarToast('⚠ Conectando, esperá un segundo...'); return; }
+
+    enviando=true;
+    const btn=document.getElementById('btnEnviar');
+    btn.disabled=true;
+    btn.textContent='Enviando...';
+
+    try{
+      mostrarDiagnosticoGPS('Solicitando ubicación al teléfono…');
+      const resultadoUbicacion = await obtenerUbicacion();
+      const ubic = resultadoUbicacion.ubicacion;
+      if(ubic){
+        mostrarDiagnosticoGPS('GPS OK. Coordenadas recibidas: ' + ubic.lat.toFixed(6) + ', ' + ubic.lng.toFixed(6) + '. Guardando pedido…');
+      }else{
+        mostrarDiagnosticoGPS('GPS SIN COORDENADAS: ' + resultadoUbicacion.motivo + ' El pedido seguirá sin ubicación.');
+      }
+      const token = crearTokenSeguimiento();
+      const timestampMs = Date.now();
+      const medioPago = document.getElementById('medioPago').value;
+      const result = await window.firebaseCreateOrder({
+        nombre, direccion, telefono, cart: lista, medioPago, trackingToken: token,
+        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
+      });
+      const pedidoCreado=result.data;
+      total=pedidoCreado.total;
+      lista=Object.fromEntries(pedidoCreado.detalleItems.map(item=>[item.productoId,item.cantidad]));
+
+      mostrarDiagnosticoGPS(ubic
+        ? 'FIREBASE OK: pedido guardado con clienteLat y clienteLng. Coordenadas: ' + ubic.lat.toFixed(6) + ', ' + ubic.lng.toFixed(6)
+        : 'FIREBASE OK: pedido guardado, pero SIN clienteLat/clienteLng porque el teléfono no entregó GPS.');
+      const linkSeguir = new URL('seguimiento.html?token='+token, location.href).href;
+      try{ localStorage.setItem('aureo_ultimo_pedido_v2', linkSeguir); }catch(e){}
+
+      mostrarToast('✦ ¡Pedido enviado con éxito!');
+
+      let resumen='';
+      for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
+      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n📲 *WhatsApp:* ${telefono}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n💳 *Medio de pago:* ${document.getElementById('medioPago').selectedOptions[0].text}\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
+
+      limpiarPedido();
+      document.getElementById('nombre').value='';
+      document.getElementById('direccion').value='';
+      document.getElementById('telefono').value='';
+      mostrarToast('✦ ¡Pedido enviado con éxito!');
+
+      window.location.href=`https://wa.me/5491130142476?text=${encodeURIComponent(ticket)}`;
+
+    } catch(err){
+      console.error(err);
+      mostrarToast('⚠ Error al enviar. Intentá de nuevo.');
+    }
+
+    enviando=false;
+    btn.disabled=false;
+    btn.textContent='Enviar pedido';
+  }
+
+  function mostrarDiagnosticoGPS(mensaje){
+    const panel=document.getElementById('gpsDiagnostic');
+    const texto=document.getElementById('gpsDiagnosticText');
+    if(panel && texto){ texto.textContent=mensaje; panel.style.display='block'; }
+  }
+
+  function obtenerUbicacion(){
+    return new Promise(res=>{
+      if(!('geolocation' in navigator)){
+        return res({ubicacion:null, motivo:'Este dispositivo o navegador no ofrece geolocalización.'});
+      }
+      let listo=false;
+      const fin=v=>{ if(!listo){ listo=true; res(v); } };
+      const temporizador=setTimeout(()=>fin({
+        ubicacion:null,
+        motivo:'La ubicación tardó demasiado. Activá el GPS y volvé a intentar.'
+      }),12000);
+      navigator.geolocation.getCurrentPosition(
+        p=>{
+          clearTimeout(temporizador);
+          fin({ubicacion:{lat:p.coords.latitude,lng:p.coords.longitude},motivo:''});
+        },
+        err=>{
+          clearTimeout(temporizador);
+          let motivo='No se pudo obtener la ubicación.';
+          if(err.code===1) motivo='Permiso de ubicación denegado. Habilitá Ubicación para AUREO en Ajustes del teléfono.';
+          if(err.code===2) motivo='No hay señal de ubicación. Activá el GPS/Ubicación del teléfono y probá nuevamente.';
+          if(err.code===3) motivo='Se agotó el tiempo para obtener la ubicación. Activá el GPS y probá nuevamente.';
+          fin({ubicacion:null,motivo});
+        },
+        {enableHighAccuracy:true,timeout:11000,maximumAge:0}
+      );
+    });
+  }
+
+  (function(){
+    try{
+      const l=localStorage.getItem('aureo_ultimo_pedido_v2');
+      if(l){ const a=document.getElementById('linkSeguir'); a.href=l; a.style.display='block'; }
+    }catch(e){}
+  })();
+
+  function mostrarToast(msg){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer=setTimeout(()=>t.classList.remove('show'),2500);
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => console.log('SW error:', err));
+    });
+  }
+</script>
+</body>
+  </html>
+  
++Number(n||0).toLocaleString('es-AR'); }
+  function escapeCatalog(value){ return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function renderCatalogo(productos){
+    catalogoCache = productos.filter(p=>p.activo===true).sort((a,b)=>(Number(a.orden)||0)-(Number(b.orden)||0));
+    const root=document.getElementById('catalogoCliente');
+    if(!catalogoCache.length){root.innerHTML='<div class="empty">Estamos actualizando nuestro menú. Volvé a consultar en unos minutos.</div>';return;}
+    const groups=new Map();
+    catalogoCache.forEach(p=>{const cat=p.categoria||'Menú';if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(p);});
+    root.innerHTML=[...groups.entries()].map(([cat,items])=>'<div class="section-title"><span>'+escapeCatalog(cat)+'</span></div><div class="products-grid">'+items.map(p=>{
+      const img=p.imagenUrl?'<img src="'+escapeCatalog(p.imagenUrl)+'" alt="'+escapeCatalog(p.nombre)+'" loading="lazy" style="width:100%;height:145px;object-fit:cover;border-radius:5px;margin-bottom:10px">':'<div style="height:145px;display:grid;place-items:center;font-size:48px">'+escapeCatalog(p.emoji||'✦')+'</div>';
+      return '<div class="product-card" data-product-id="'+escapeCatalog(p.id)+'" onclick="sumarProducto(\''+escapeCatalog(p.id)+'\', this)"><div class="accent-bar" style="background:linear-gradient(90deg,#A8882A,#D4AF37)"></div>'+img+'<div class="name">'+escapeCatalog(p.nombre)+'</div><div class="price">'+formatPrice(p.precio)+'</div><div class="badge" id="badge-'+escapeCatalog(p.id)+'">'+(lista[p.id]||0)+'</div></div>';
+    }).join('')+'</div>').join('');
+  }
+  function cargarCatalogo(){
+    if(!window.firebaseListenProducts){setTimeout(cargarCatalogo,250);return;}
+    window.firebaseListenProducts(snapshot=>renderCatalogo(snapshot.docs.map(d=>({id:d.id,...d.data()}))),error=>{
+      console.error('Catálogo:',error);document.getElementById('catalogoCliente').textContent='No pudimos cargar el menú. Revisá tu conexión e intentá nuevamente.';
+    });
+  }
+  window.addEventListener('firebaseReady',cargarCatalogo);
+  if(window.firebaseReady)cargarCatalogo();
 
   function crearTokenSeguimiento(){
     const bytes = new Uint8Array(32);
