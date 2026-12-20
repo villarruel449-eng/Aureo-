@@ -1,9 +1,11 @@
-const CACHE_NAME = 'aureo-cache-v7';
+const CACHE_NAME = 'aureo-cache-v8';
 const ASSETS = [
   './index.html',
   './admin.html',
   './historial.html',
   './seguimiento.html',
+  './repartidor.html',
+  './firebase-config.js',
   './delivery.html',
   './franquicias.html',
   './manifest.json',
