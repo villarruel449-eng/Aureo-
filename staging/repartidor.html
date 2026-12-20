@@ -48,8 +48,18 @@ $('loginBtn').onclick=async()=>{
  msg('Verificando acceso...');
  const email=$('email').value.trim(),password=$('password').value;
  if(window.AndroidAureo){window._aureoLogin={email,password};AndroidAureo.login(email,password);return;}
- try{await auth.signInWithEmailAndPassword(email,password);msg('')}
- catch(e){msg('No se pudo iniciar sesión: '+e.message)}
+ try{
+  if(!navigator.onLine) throw new Error('El teléfono no tiene conexión a internet.');
+  await Promise.race([
+   auth.signInWithEmailAndPassword(email,password),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase no respondió después de 20 segundos. Revisá la conexión o el servicio de autenticación.')),20000))
+  ]);
+  msg('');
+ }
+ catch(e){
+  console.error('AUREO login error:',e.code||'',e);
+  msg('No se pudo completar el acceso: '+(e.code||e.message||'Error desconocido'));
+ }
 };
 window.onNativeAuthResult=async(ok,message)=>{
  if(!ok){msg('No se pudo iniciar sesión: '+message);return;}
