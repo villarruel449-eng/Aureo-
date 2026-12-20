@@ -261,6 +261,93 @@ async function logout(){
 }
 
 document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('loginScreen').style.display !== 'none') login(); });
+
+let productosAdminCache=[];
+function slugProducto(nombre){
+  return String(nombre||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50);
+}
+function mostrarEstadoCatalogo(msg,error=false){
+  const el=document.getElementById("catalogoEstado");if(el){el.textContent=msg;el.style.color=error?"#F44336":"var(--text-dim)";}
+}
+async function cargarProductosAdmin(){
+  if(!window.firebaseLoadProducts){setTimeout(cargarProductosAdmin,300);return;}
+  try{
+    productosAdminCache=await window.firebaseLoadProducts();
+    productosAdminCache.sort((a,b)=>(Number(a.orden)||0)-(Number(b.orden)||0));
+    const root=document.getElementById("productosAdminList");
+    if(!productosAdminCache.length){root.textContent="Todavía no hay productos. Podés cargar el menú inicial.";mostrarEstadoCatalogo("Catálogo vacío.");return;}
+    root.innerHTML=productosAdminCache.map(p=>'<div style="display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:7px"><div style="width:58px;height:58px;flex:none;background:#090909;border-radius:5px;overflow:hidden;display:grid;place-items:center">'+(p.imagenUrl?'<img src="'+escapeHtml(p.imagenUrl)+'" alt="" style="width:100%;height:100%;object-fit:cover">':escapeHtml(p.emoji||"✦"))+'</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">'+escapeHtml(p.nombre)+'</div><div style="font-size:11px;color:var(--gold)">'+formatPrice(Number(p.precio)||0)+' · '+escapeHtml(p.categoria||"Menú")+'</div><div style="font-size:10px;color:var(--text-dim)">'+(p.activo===true?"Visible":"Oculto")+'</div></div><button class="estado-btn" type="button" onclick="editarProducto(\''+escapeHtml(p.id)+'\')">Editar</button></div>').join("");
+    mostrarEstadoCatalogo(productosAdminCache.length+" producto(s) cargados.");
+  }catch(err){console.error(err);mostrarEstadoCatalogo("No se pudo leer el catálogo: "+(err.code||err.message),true);}
+}
+function limpiarProductoForm(){
+  document.getElementById("productoForm").reset();
+  document.getElementById("productoId").value="";
+  document.getElementById("productoOrden").value="10";
+  document.getElementById("productoActivo").checked=true;
+}
+function editarProducto(id){
+  const p=productosAdminCache.find(x=>x.id===id);if(!p)return;
+  document.getElementById("productoId").value=p.id;
+  document.getElementById("productoNombre").value=p.nombre||"";
+  document.getElementById("productoCategoria").value=p.categoria||"Menú";
+  document.getElementById("productoPrecio").value=p.precio||"";
+  document.getElementById("productoDescripcion").value=p.descripcion||"";
+  document.getElementById("productoOrden").value=p.orden??10;
+  document.getElementById("productoActivo").checked=p.activo===true;
+  document.getElementById("productoImagen").value="";
+  document.getElementById("catalogoAdmin").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function guardarProducto(event){
+  event.preventDefault();
+  const nombre=document.getElementById("productoNombre").value.trim();
+  const id=document.getElementById("productoId").value||slugProducto(nombre);
+  const precio=Number(document.getElementById("productoPrecio").value);
+  if(!id||!nombre||!Number.isSafeInteger(precio)||precio<1){mostrarEstadoCatalogo("Revisá el nombre y el precio.",true);return;}
+  const btn=event.submitter; if(btn){btn.disabled=true;btn.textContent="Guardando…";}
+  try{
+    const existing=productosAdminCache.find(p=>p.id===id);
+    let imagenUrl=existing?.imagenUrl||"";
+    let imagenPath=existing?.imagenPath||"";
+    const file=document.getElementById("productoImagen").files[0];
+    if(file){
+      mostrarEstadoCatalogo("Subiendo fotografía…");
+      const uploaded=await window.firebaseUploadProductImage(id,file);
+      imagenUrl=uploaded.url;imagenPath=uploaded.path;
+    }
+    await window.firebaseSaveProduct(id,{
+      nombre,categoria:document.getElementById("productoCategoria").value.trim()||"Menú",
+      precio,descripcion:document.getElementById("productoDescripcion").value.trim(),
+      orden:Number(document.getElementById("productoOrden").value)||0,
+      activo:document.getElementById("productoActivo").checked,
+      imagenUrl,imagenPath,emoji:existing?.emoji||"✦"
+    });
+    limpiarProductoForm();await cargarProductosAdmin();mostrarEstadoCatalogo("Producto guardado correctamente. El menú de clientes se actualizará automáticamente.");
+  }catch(err){console.error(err);mostrarEstadoCatalogo("No se pudo guardar: "+(err.code||err.message),true);}
+  finally{if(btn){btn.disabled=false;btn.textContent="Guardar producto";}}
+}
+async function importarMenuInicial(){
+  if(!window.firebaseLoadProducts)return;
+  try{
+    const actual=await window.firebaseLoadProducts();
+    if(actual.length){mostrarEstadoCatalogo("El catálogo ya tiene productos. No se importó nada para evitar duplicados.",true);return;}
+    const defaults=[
+      ["burger","Burger","Hamburguesas",15000,"🍔",10],
+      ["pizza","Pizza","Pizzas",10000,"🍕",20],
+      ["donuts","Donuts","Pastelería",8000,"🍩",30],
+      ["papas-fritas","Papas Fritas","Acompañamientos",5000,"🍟",40],
+      ["coca-cola","Coca Cola","Bebidas",4000,"🥤",50],
+      ["fanta","Fanta","Bebidas",4000,"🍊",60],
+      ["lima-limon","Lima Limón","Bebidas",4000,"🍋",70],
+      ["cafe","Café","Bebidas",5000,"☕",80]
+    ];
+    for(const [id,nombre,categoria,precio,emoji,orden] of defaults){
+      await window.firebaseSaveProduct(id,{nombre,categoria,precio,emoji,orden,descripcion:"",activo:true,imagenUrl:"",imagenPath:""});
+    }
+    await cargarProductosAdmin();mostrarEstadoCatalogo("Menú inicial cargado. Ya podés reemplazar cada fotografía.");
+  }catch(err){console.error(err);mostrarEstadoCatalogo("No se pudo importar el menú: "+(err.code||err.message),true);}
+}
+
 async function mostrarPanel(user){
   if(!user) return;
   document.getElementById('loginScreen').style.display='none';
@@ -271,6 +358,7 @@ async function mostrarPanel(user){
     console.error('No se pudo actualizar la sesión del administrador:',err);
   }
   iniciarEscucha();
+  cargarProductosAdmin();
 }
 
 window.addEventListener('aureoAuthChanged', e=>{
