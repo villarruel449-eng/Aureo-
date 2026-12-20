@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aureo-cache-v9';
+const CACHE_NAME = 'aureo-cache-v10';
 const ASSETS = [
   './index.html',
   './admin.html',
@@ -44,6 +44,14 @@ self.addEventListener('fetch', e => {
   // En vivo: Firestore, geocodificación y mapas siempre van a la red
   if (host.includes('googleapis.com') && host.startsWith('firestore')) return;
   if (host.includes('nominatim') || host.endsWith('tile.openstreetmap.org') || host.includes('google.com') || host.includes('googleapis.com') || host.includes('gstatic.com')) return;
+  // Los scripts propios se consultan primero en red para propagar cambios sin reinstalar la app.
+  if (new URL(e.request.url).origin === self.location.origin && /\\.js$/.test(new URL(e.request.url).pathname)) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(response => {
+      if (response && response.ok) caches.open(CACHE_NAME).then(cache => cache.put(e.request, response.clone()));
+      return response;
+    }).catch(() => caches.match(e.request)));
+    return;
+  }
   // Las navegaciones HTML siempre priorizan la versión publicada más reciente.
   if (e.request.mode === 'navigate') {
     e.respondWith(
