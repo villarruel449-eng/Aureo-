@@ -39,8 +39,8 @@ service cloud.firestore {
     && request.resource.data.estado=='nuevo' && request.resource.data.timestampMs is int
     && existsAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId))
     && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.trackingToken==token;
-   allow get:true;
-   allow list:false;
+   allow get: if true;
+   allow list: if false;
    allow update:if isAdmin()||(isActiveDriver()
     && exists(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId))
     && get(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId)).data.repartidorUid==request.auth.uid
@@ -55,8 +55,8 @@ service cloud.firestore {
     && request.resource.data.intentos==0 && request.resource.data.confirmado==false && request.resource.data.creadoMs is int
     && existsAfter(/databases/$(database)/documents/pedidos/$(pedidoId))
     && getAfter(/databases/$(database)/documents/pedidos/$(pedidoId)).data.trackingToken==request.resource.data.trackingToken;
-   allow read,update,delete:false;
+   allow read, update, delete: if false;
   }
-  match /{document=**}{allow read,write:false;}
+  match /{document=**}{allow read, write: if false;}
  }
 }
