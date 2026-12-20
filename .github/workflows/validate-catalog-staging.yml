@@ -1,0 +1,47 @@
+name: Validate AUREO dynamic catalog (STAGING)
+
+on:
+  push:
+    branches: [feature/catalogo-dinamico-staging]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Functions dependencies
+        run: npm install
+        working-directory: functions
+      - name: Check Cloud Functions syntax
+        run: node --check index.js
+        working-directory: functions
+      - name: Check inline JavaScript in web pages
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re, pathlib
+          for page in ["index.html", "admin.html"]:
+              html = pathlib.Path(page).read_text()
+              scripts = re.findall(r'<script(?:\s+[^>]*)?>([\s\S]*?)</script>', html, re.I)
+              for number, source in enumerate(scripts):
+                  if not source.strip():
+                      continue
+                  suffix = ".mjs" if "type=\"module\"" in html[html.find("<script"):html.find(">")+1] else ".js"
+                  pathlib.Path(f"/tmp/{page}.{number}{suffix}").write_text(source)
+              print(f"{page}: {len(scripts)} script(s) extraídos")
+          PY
+          for file in /tmp/index.html.* /tmp/admin.html.*; do
+            [ -f "$file" ] || continue
+            node --check "$file"
+          done
+      - name: Validate Firestore and Storage rules with emulators
+        run: npx --yes firebase-tools emulators:exec --only firestore,storage --project demo-aureo "echo Firebase rules parsed"
