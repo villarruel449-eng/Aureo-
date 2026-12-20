@@ -99,31 +99,44 @@ async function loadOrders(){
   snap.forEach(doc=>{const d=doc.data(),el=document.createElement('div');el.className='order';
    const title=document.createElement('b');title.textContent='Pedido '+doc.id;
    const detail=document.createElement('p');detail.textContent=(d.direccion||'Dirección no disponible')+' · Estado: '+(d.estado||'');
-   const start=document.createElement('button');start.textContent='Iniciar viaje y compartir GPS';start.onclick=()=>startGps(doc.id,d);
+   const start=document.createElement('button');start.textContent='Iniciar viaje y compartir GPS';const gpsStatus=document.createElement('p');gpsStatus.className='muted';gpsStatus.textContent='GPS sin iniciar.';start.onclick=()=>startGps(doc.id,d,gpsStatus,start);
    const code=document.createElement('input');code.inputMode='numeric';code.maxLength=6;code.placeholder='Código de entrega (6 dígitos)';
    const finish=document.createElement('button');finish.className='secondary';finish.textContent='Validar código y cerrar entrega';finish.onclick=()=>finishOrder(doc.id,code.value);
-   el.append(title,detail,start,code,finish);$('orders').appendChild(el);
+   el.append(title,detail,start,gpsStatus,code,finish);$('orders').appendChild(el);
   });
  }catch(e){$('orders').textContent='No se pudieron cargar pedidos: '+e.message}
 }
-function startGps(id,data){
- if(!data.trackingToken){alert('Este pedido no tiene token de seguimiento.');return}
- if(window.AndroidAureo){
-  activeOrder={id,token:data.trackingToken};
-  AndroidAureo.startDelivery(id,data.trackingToken);
-  return;
- }
- if(!navigator.geolocation){alert('Este dispositivo no ofrece geolocalización.');return}
+function setGpsStatus(el,text){if(el)el.textContent=text}
+function startGps(id,data,statusEl,button){
+ if(!data.trackingToken){setGpsStatus(statusEl,'ERROR: este pedido no tiene token de seguimiento.');alert('Este pedido no tiene token de seguimiento.');return}
  stopGps();activeOrder={id,token:data.trackingToken};
+ if(button){button.disabled=true;button.textContent='Iniciando GPS...'}
+ setGpsStatus(statusEl,'Solicitando permiso de ubicación al teléfono...');
+ if(window.AndroidAureo){
+  try{
+   if(typeof AndroidAureo.startDelivery!=='function')throw new Error('La función GPS nativa no está disponible en esta versión de la aplicación.');
+   AndroidAureo.startDelivery(id,data.trackingToken);
+   setGpsStatus(statusEl,'Solicitud enviada al servicio GPS del teléfono. Si no aparece el permiso, abrí el portal en Chrome.');
+   return;
+  }catch(e){setGpsStatus(statusEl,'ERROR: '+e.message);if(button){button.disabled=false;button.textContent='Reintentar GPS'}alert('No se pudo iniciar el GPS: '+e.message);return}
+ }
+ if(!navigator.geolocation){setGpsStatus(statusEl,'ERROR: este navegador no ofrece geolocalización.');if(button){button.disabled=false;button.textContent='Reintentar GPS'}alert('Este dispositivo no ofrece geolocalización. Abrí el portal en Chrome.');return}
  navigator.geolocation.getCurrentPosition(async pos=>{
-  try{await db.collection('pedidos').doc(id).update({estado:'en_camino',salidaMs:Date.now()});await publish(pos);activeWatch=navigator.geolocation.watchPosition(p=>publish(p),e=>alert('Error GPS: '+e.message),{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
-  catch(e){alert('No se pudo iniciar el viaje: '+e.message);stopGps()}
- },e=>alert('No se pudo obtener GPS: '+e.message),{enableHighAccuracy:true,timeout:20000});
+  try{
+   setGpsStatus(statusEl,'Ubicación obtenida. Publicando coordenadas...');
+   await db.collection('pedidos').doc(id).set({estado:'en_camino',salidaMs:Date.now()},{merge:true});
+   await publish(pos);
+   setGpsStatus(statusEl,'GPS ACTIVO: ubicación compartida. Mantené esta pantalla abierta.');
+   if(button){button.disabled=false;button.textContent='GPS activo · Actualizar viaje'}
+   activeWatch=navigator.geolocation.watchPosition(async p=>{try{await publish(p);setGpsStatus(statusEl,'GPS ACTIVO: ubicación actualizada.')}catch(e){setGpsStatus(statusEl,'ERROR al actualizar ubicación: '+e.message)}},e=>{setGpsStatus(statusEl,'ERROR GPS: '+e.message);if(button){button.disabled=false;button.textContent='Reintentar GPS'}},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+  }catch(e){setGpsStatus(statusEl,'ERROR al publicar ubicación: '+e.message);if(button){button.disabled=false;button.textContent='Reintentar GPS'}stopGps();alert('No se pudo iniciar el viaje: '+e.message)}
+ },e=>{setGpsStatus(statusEl,'ERROR GPS: '+e.message+'. Revisá permisos y ubicación del teléfono.');if(button){button.disabled=false;button.textContent='Reintentar GPS'}alert('No se pudo obtener GPS: '+e.message)},{enableHighAccuracy:true,timeout:20000});
 }
 async function publish(pos){
- if(!activeOrder)return;const lat=pos.coords.latitude,lng=pos.coords.longitude,ts=Date.now();
- await db.collection('pedidos').doc(activeOrder.id).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts});
- await db.collection('seguimientos').doc(activeOrder.token).update({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts,estado:'en_camino'});
+ if(!activeOrder)return;
+ const lat=pos.coords.latitude,lng=pos.coords.longitude,ts=Date.now();
+ await db.collection('pedidos').doc(activeOrder.id).set({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts},{merge:true});
+ await db.collection('seguimientos').doc(activeOrder.token).set({deliveryLat:lat,deliveryLng:lng,deliveryTs:ts,estado:'en_camino'},{merge:true});
 }
 async function finishOrder(id,code){
  if(!/^[0-9]{6}$/.test(code)){alert('Ingresá el código de 6 dígitos que te brinda el cliente.');return}
