@@ -200,6 +200,9 @@ exports.createCustomerOrder = onCall(async (request) => {
   }
 
   const ids = Object.keys(cart);
+  if (ids.some(id => !/^[a-z0-9][a-z0-9-]{0,59}$/.test(id))) {
+    throw new HttpsError("invalid-argument", "Identificador de producto inválido.");
+  }
   const refs = ids.map(id => db.doc("productos/" + id));
   const snaps = await db.getAll(...refs);
   let total = 0;
