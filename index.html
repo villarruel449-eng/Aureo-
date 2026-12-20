@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
-  import { getAureoFirebaseConfig } from "./firebase-config.js?v=473abb3";
+  import { getAureoFirebaseConfig } from "./firebase-config.js?v=catalog-staging-1";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
@@ -290,7 +290,7 @@
       mostrarToast('✦ ¡Pedido enviado con éxito!');
 
       let resumen='';
-      for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
+      for(const item of (pedidoCreado.detalleItems||[])){ resumen+=`• ${item.cantidad}x ${item.nombre} — ${formatPrice(item.subtotal)}\n`; }
       const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n📲 *WhatsApp:* ${telefono}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n💳 *Medio de pago:* ${document.getElementById('medioPago').selectedOptions[0].text}\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
 
       limpiarPedido();
