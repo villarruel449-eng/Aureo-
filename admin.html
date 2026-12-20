@@ -269,7 +269,7 @@ function slugProducto(nombre){
 function mostrarEstadoCatalogo(msg,error=false){
   const el=document.getElementById("catalogoEstado");if(el){el.textContent=msg;el.style.color=error?"#F44336":"var(--text-dim)";}
 }
-async async function cargarProductosAdmin(){
+async function cargarProductosAdmin(){
   if(!window.firebaseLoadProducts){setTimeout(cargarProductosAdmin,300);return;}
   try{
     productosAdminCache=await window.firebaseLoadProducts();
