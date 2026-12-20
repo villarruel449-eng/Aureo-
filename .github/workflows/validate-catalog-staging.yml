@@ -35,8 +35,7 @@ jobs:
               for number, source in enumerate(scripts):
                   if not source.strip():
                       continue
-                  suffix = ".mjs" if "type=\"module\"" in html[html.find("<script"):html.find(">")+1] else ".js"
-                  pathlib.Path(f"/tmp/{page}.{number}{suffix}").write_text(source)
+                  pathlib.Path(f"/tmp/{page}.{number}.mjs").write_text(source)
               print(f"{page}: {len(scripts)} script(s) extraídos")
           PY
           for file in /tmp/index.html.* /tmp/admin.html.*; do
