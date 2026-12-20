@@ -2,7 +2,7 @@ name: Build Aureo Android APKs
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/production-driver-rollout]
     paths:
       - '.github/workflows/build-apk.yml'
       - 'android/**'
