@@ -90,7 +90,7 @@ async function closeAllTestOrders(){
    alert('No hay envíos pendientes asignados a esta cuenta.');
    return;
   }
-  const ok=confirm('STAGING · CIERRE MASIVO DE PRUEBA\\n\\nSe marcarán '+pendientes.length+' envío(s) asignado(s) a tu cuenta como ENTREGADOS, sin solicitar códigos. Esta acción es solo para pruebas y no se puede deshacer automáticamente. ¿Continuar?');
+  const ok=confirm('STAGING · CIERRE MASIVO DE PRUEBA\n\nSe marcarán '+pendientes.length+' envío(s) asignado(s) a tu cuenta como ENTREGADOS, sin solicitar códigos. Esta acción es solo para pruebas y no se puede deshacer automáticamente. ¿Continuar?');
   if(!ok)return;
   const ahora=Date.now();
   for(let i=0;i<pendientes.length;i+=150){
