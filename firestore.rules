@@ -56,6 +56,24 @@ service cloud.firestore {
         && request.resource.data.total <= expectedTotal;
     }
 
+    // Catálogo público de solo lectura; únicamente administradores activos pueden editarlo.
+    match /productos/{productoId} {
+      allow read: if resource.data.activo == true || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['nombre','categoria','precio','orden','activo'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 70
+        && request.resource.data.categoria is string
+        && request.resource.data.categoria.size() <= 40
+        && request.resource.data.precio is int
+        && request.resource.data.precio >= 1
+        && request.resource.data.precio <= 10000000
+        && request.resource.data.orden is int
+        && request.resource.data.activo is bool;
+      allow delete: if isAdmin();
+    }
+
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -71,33 +89,9 @@ service cloud.firestore {
     }
 
     match /pedidos/{pedidoId} {
-      allow create: if request.resource.data.keys().hasAll([
-          'nombre', 'direccion', 'telefono', 'items', 'total', 'estado',
-          'timestamp', 'timestampMs', 'trackingToken', 'medioPago', 'estadoPago'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'nombre', 'direccion', 'telefono', 'items', 'total', 'estado',
-          'timestamp', 'timestampMs', 'trackingToken', 'clienteLat', 'clienteLng', 'medioPago', 'estadoPago'
-        ])
-        && request.resource.data.nombre is string
-        && request.resource.data.nombre.size() > 0
-        && request.resource.data.nombre.size() <= 100
-        && request.resource.data.direccion is string
-        && request.resource.data.direccion.size() > 0
-        && request.resource.data.direccion.size() <= 300
-        && request.resource.data.telefono is string
-        && request.resource.data.telefono.size() == 13
-        && request.resource.data.telefono.matches('^549[0-9]+')
-        && validItemsAndTotal()
-        && validInitialPayment()
-        && request.resource.data.estado == 'nuevo'
-        && request.resource.data.timestampMs is number
-        && request.resource.data.timestampMs > 0
-        && request.resource.data.trackingToken is string
-        && request.resource.data.trackingToken.matches('^[a-f0-9]{64}$')
-        && getAfter(/databases/$(database)/documents/seguimientos/$(request.resource.data.trackingToken)).data.pedidoId == pedidoId
-        && (!('clienteLat' in request.resource.data) || (request.resource.data.clienteLat is number && request.resource.data.clienteLat >= -90 && request.resource.data.clienteLat <= 90))
-        && (!('clienteLng' in request.resource.data) || (request.resource.data.clienteLng is number && request.resource.data.clienteLng >= -180 && request.resource.data.clienteLng <= 180));
+      // Los pedidos nuevos se crean exclusivamente mediante createCustomerOrder,
+      // que recalcula importes y nombres desde el catálogo en el servidor.
+      allow create: if false;
       // El cliente no puede leer pedidos privados. El repartidor solo ve los asignados.
       allow get: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
       allow list: if isAdmin() || (isDriver() && resource.data.repartidorUid == request.auth.uid);
