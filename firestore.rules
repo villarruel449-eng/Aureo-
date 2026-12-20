@@ -1,49 +1,62 @@
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
-
-    // Este documento se crea manualmente desde Firebase Console.
-    // Ningún usuario puede darse permisos de administrador desde la app.
-    match /admins/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow list, create, update, delete: if false;
-    }
-
-    // Solo administradores autenticados pueden consultar o modificar franquicias.
-    match /franquicias/{franquiciaId} {
-      allow read, create, update, delete: if isAdmin();
-    }
-
-    match /pedidos/{pedidoId} {
-      // El cliente puede crear un pedido nuevo, pero no leer el listado ni alterarlo.
-      allow create: if request.resource.data.keys().hasAll([
-          'nombre', 'direccion', 'items', 'total', 'estado', 'timestamp', 'timestampMs'
-        ])
-        && request.resource.data.nombre is string
-        && request.resource.data.nombre.size() > 0
-        && request.resource.data.nombre.size() <= 100
-        && request.resource.data.direccion is string
-        && request.resource.data.direccion.size() > 0
-        && request.resource.data.direccion.size() <= 300
-        && request.resource.data.items is map
-        && request.resource.data.total is number
-        && request.resource.data.total > 0
-        && request.resource.data.estado == 'nuevo'
-        && request.resource.data.timestampMs is int;
-
-      // El seguimiento público funciona únicamente con el ID exacto del pedido.
-      allow get: if true;
-      // Historial y cambios de estado quedan reservados a administradores.
-      allow list, update, delete: if isAdmin();
-    }
-
-    // Todo lo demás queda cerrado por defecto.
-    match /{document=**} {
-      allow read, write: if false;
-    }
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function isAdmin(){return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));}
+  function isActiveDriver(){return signedIn() && exists(/databases/$(database)/documents/repartidores/$(request.auth.uid)) && get(/databases/$(database)/documents/repartidores/$(request.auth.uid)).data.activo == true;}
+  match /admins/{uid}{
+   allow get:if signedIn() && request.auth.uid==uid;
+   allow list,create,update,delete:if false;
   }
+  match /repartidores/{uid}{
+   allow get:if (signedIn() && request.auth.uid==uid)||isAdmin();
+   allow list:if isAdmin();
+   allow create,update,delete:if isAdmin();
+  }
+  match /franquicias/{id}{allow read,create,update,delete:if isAdmin();}
+  match /pedidos/{id}{
+   allow create:if request.resource.data.keys().hasAll(['nombre','direccion','telefono','items','total','estado','timestamp','timestampMs','trackingToken','medioPago','estadoPago'])
+    && request.resource.data.keys().hasOnly(['nombre','direccion','telefono','items','total','estado','timestamp','timestampMs','trackingToken','medioPago','estadoPago','clienteLat','clienteLng'])
+    && request.resource.data.nombre is string && request.resource.data.nombre.size()>0 && request.resource.data.nombre.size()<=100
+    && request.resource.data.direccion is string && request.resource.data.direccion.size()>0 && request.resource.data.direccion.size()<=300
+    && request.resource.data.telefono is string && request.resource.data.telefono.matches('^549[0-9]{10}$')
+    && request.resource.data.items is map && request.resource.data.total is number && request.resource.data.total>0
+    && request.resource.data.estado=='nuevo' && request.resource.data.timestampMs is int
+    && request.resource.data.trackingToken is string && request.resource.data.trackingToken.matches('^[a-f0-9]{64}$')
+    && request.resource.data.medioPago in ['mercadopago','tarjeta','transferencia','billetera','efectivo_contraentrega']
+    && request.resource.data.estadoPago in ['pendiente_pago','pendiente_cobro_contraentrega'];
+   allow get:if isAdmin()||(isActiveDriver() && resource.data.repartidorUid==request.auth.uid);
+   allow list:if isAdmin()||(isActiveDriver() && resource.data.repartidorUid==request.auth.uid);
+   allow update:if isAdmin()||(isActiveDriver() && resource.data.repartidorUid==request.auth.uid
+    && request.resource.data.repartidorUid==resource.data.repartidorUid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado','salidaMs','deliveryLat','deliveryLng','deliveryTs'])
+    && request.resource.data.estado=='en_camino');
+   allow delete:if isAdmin();
+  }
+  match /seguimientos/{token}{
+   allow create:if request.resource.data.keys().hasAll(['pedidoId','estado','timestampMs'])
+    && request.resource.data.keys().hasOnly(['pedidoId','estado','timestampMs','clienteLat','clienteLng'])
+    && request.resource.data.estado=='nuevo' && request.resource.data.timestampMs is int
+    && existsAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId))
+    && getAfter(/databases/$(database)/documents/pedidos/$(request.resource.data.pedidoId)).data.trackingToken==token;
+   allow get:true;
+   allow list:false;
+   allow update:if isAdmin()||(isActiveDriver()
+    && exists(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId))
+    && get(/databases/$(database)/documents/pedidos/$(resource.data.pedidoId)).data.repartidorUid==request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryLat','deliveryLng','deliveryTs','estado'])
+    && request.resource.data.estado=='en_camino');
+   allow delete:if isAdmin();
+  }
+  match /codigosEntrega/{pedidoId}{
+   allow create:if request.resource.data.keys().hasAll(['codigoHash','intentos','confirmado','creadoMs','trackingToken'])
+    && request.resource.data.keys().hasOnly(['codigoHash','intentos','confirmado','creadoMs','trackingToken'])
+    && request.resource.data.codigoHash is string && request.resource.data.codigoHash.matches('^[a-f0-9]{64}$')
+    && request.resource.data.intentos==0 && request.resource.data.confirmado==false && request.resource.data.creadoMs is int
+    && existsAfter(/databases/$(database)/documents/pedidos/$(pedidoId))
+    && getAfter(/databases/$(database)/documents/pedidos/$(pedidoId)).data.trackingToken==request.resource.data.trackingToken;
+   allow read,update,delete:false;
+  }
+  match /{document=**}{allow read,write:false;}
+ }
 }
