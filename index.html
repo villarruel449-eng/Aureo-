@@ -16,7 +16,8 @@
 <script type="module">
   import { getAureoFirebaseConfig } from "./firebase-config.js?v=473abb3";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
   const firebaseConfig = getAureoFirebaseConfig();
 
@@ -24,18 +25,12 @@
   const db = getFirestore(app);
 
   window.firebaseDB = db;
-  window.firebaseAddDoc = addDoc;
+  const functions = getFunctions(app, "southamerica-east1");
+  const createCustomerOrder = httpsCallable(functions, "createCustomerOrder");
   window.firebaseCollection = collection;
-  window.firebaseServerTimestamp = serverTimestamp;
-  window.firebaseCreateOrder = async (pedidoData, seguimientoData) => {
-    const pedidoRef = doc(collection(db, 'pedidos'));
-    const seguimientoRef = doc(db, 'seguimientos', pedidoData.trackingToken);
-    const batch = writeBatch(db);
-    batch.set(pedidoRef, pedidoData);
-    batch.set(seguimientoRef, { ...seguimientoData, pedidoId: pedidoRef.id });
-    await batch.commit();
-    return pedidoRef.id;
-  };
+  window.firebaseOnSnapshot = onSnapshot;
+  window.firebaseCreateOrder = data => createCustomerOrder(data);
+  window.firebaseListenProducts = (callback, onError) => onSnapshot(collection(db, "productos"), callback, onError);
   window.firebaseReady = true;
   window.dispatchEvent(new Event('firebaseReady'));
 </script>
