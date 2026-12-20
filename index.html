@@ -25,7 +25,7 @@
   const db = getFirestore(app);
 
   window.firebaseDB = db;
-  const functions = getFunctions(app, "southamerica-east1");
+  const functions = getFunctions(app);
   const createCustomerOrder = httpsCallable(functions, "createCustomerOrder");
   window.firebaseCollection = collection;
   window.firebaseOnSnapshot = onSnapshot;
