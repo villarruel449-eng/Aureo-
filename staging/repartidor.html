@@ -20,6 +20,8 @@
 <section class="card hidden" id="panel">
 <div>Sesión: <b id="who"></b> <button class="secondary" id="logoutBtn">Cerrar sesión</button></div>
 <h2>Mis entregas asignadas</h2><button class="secondary" id="refreshBtn">Actualizar pedidos</button>
+<button class="secondary" id="closeAllTestBtn" style="background:#6b2525;color:#fff">RESTABLECER TODOS LOS ENVÍOS DE PRUEBA</button>
+<p class="muted">Solo STAGING: marca como entregados los pedidos asignados a esta cuenta, sin validar códigos. No usar con entregas reales.</p>
 <div id="orders" class="muted">Cargando...</div>
 <p class="notice">El GPS se comparte únicamente después de tocar “Iniciar viaje”. Mantené esta pantalla abierta durante la prueba. El seguimiento continuo con pantalla apagada requiere el APK nativo del repartidor.</p>
 </section>
@@ -70,6 +72,51 @@ window.onNativeAuthResult=async(ok,message)=>{
 window.onNativeTrackingResult=(ok,message)=>{if(!ok)alert(message);else alert(message)};
 $('logoutBtn').onclick=()=>{if(window.AndroidAureo)AndroidAureo.logout();auth.signOut();};
 $('refreshBtn').onclick=loadOrders;
+$('closeAllTestBtn').onclick=closeAllTestOrders;
+async function closeAllTestOrders(){
+ if(firebaseConfig.projectId!=='aureo-staging-52143' || location.hostname!=='aureo-staging.pages.dev'){
+  alert('Acción bloqueada: esta función solo está disponible en AUREO STAGING.');
+  return;
+ }
+ const user=auth.currentUser;
+ if(!user){alert('La sesión expiró. Volvé a iniciar sesión.');return;}
+ const button=$('closeAllTestBtn');
+ button.disabled=true;
+ button.textContent='Buscando envíos de prueba...';
+ try{
+  const snap=await db.collection('pedidos').where('repartidorUid','==',user.uid).get();
+  const pendientes=snap.docs.filter(doc=>(doc.data().estado||'')!=='entregado');
+  if(!pendientes.length){
+   alert('No hay envíos pendientes asignados a esta cuenta.');
+   return;
+  }
+  const ok=confirm('STAGING · CIERRE MASIVO DE PRUEBA\\n\\nSe marcarán '+pendientes.length+' envío(s) asignado(s) a tu cuenta como ENTREGADOS, sin solicitar códigos. Esta acción es solo para pruebas y no se puede deshacer automáticamente. ¿Continuar?');
+  if(!ok)return;
+  const ahora=Date.now();
+  for(let i=0;i<pendientes.length;i+=150){
+   const lote=db.batch();
+   pendientes.slice(i,i+150).forEach(doc=>{
+    const pedido=doc.data();
+    lote.set(doc.ref,{estado:'entregado',entregadoMs:ahora,entregaPruebaSinCodigo:true,entregaPruebaPor:user.uid},{merge:true});
+    if(pedido.trackingToken){
+     lote.set(db.collection('seguimientos').doc(pedido.trackingToken),{estado:'entregado',entregadoMs:ahora,entregaPruebaSinCodigo:true},{merge:true});
+    }
+   });
+   button.textContent='Cerrando '+Math.min(i+150,pendientes.length)+' de '+pendientes.length+'...';
+   await lote.commit();
+  }
+  if(activeWatch!==null)stopGps();
+  if(window.AndroidAureo && typeof AndroidAureo.stopDelivery==='function')AndroidAureo.stopDelivery();
+  alert('STAGING: '+pendientes.length+' envío(s) marcados como ENTREGADOS.');
+  await loadOrders();
+ }catch(e){
+  console.error('AUREO cierre masivo STAGING:',e);
+  alert('No se pudieron cerrar todos los envíos: '+(e.message||'Error desconocido')+'. Revisá los permisos de Firestore.');
+ }finally{
+  button.disabled=false;
+  button.textContent='RESTABLECER TODOS LOS ENVÍOS DE PRUEBA';
+ }
+}
 async function verifyDriverAccount(user){
  const rutas=['repartidores ','repartidores'];
  let encontrado=null,origen='';
