@@ -169,3 +169,82 @@ exports.confirmDeliveryPin = onCall(async (request) => {
   if (outcome === "incorrect") throw new HttpsError("permission-denied", "El código no coincide.");
   return { ok: true, estado: "entregado" };
 });
+
+
+// Crea pedidos desde el catálogo oficial. El cliente solo envía IDs y cantidades;
+// los precios y nombres siempre se recuperan de Firestore en el servidor.
+exports.createCustomerOrder = onCall(async (request) => {
+  const data = request.data || {};
+  const nombre = String(data.nombre || "").trim().toUpperCase().slice(0, 100);
+  const direccion = String(data.direccion || "").trim().toUpperCase().slice(0, 300);
+  const telefono = String(data.telefono || "").replace(/\D/g, "");
+  const medioPago = String(data.medioPago || "");
+  const cart = data.cart;
+  const trackingToken = String(data.trackingToken || "");
+  const lat = data.clienteLat;
+  const lng = data.clienteLng;
+
+  if (!nombre || !direccion) throw new HttpsError("invalid-argument", "Completá nombre y dirección.");
+  if (!/^549[0-9]{10}$/.test(telefono)) throw new HttpsError("invalid-argument", "WhatsApp inválido.");
+  if (!["mercadopago", "tarjeta", "transferencia", "billetera", "efectivo_contraentrega"].includes(medioPago)) {
+    throw new HttpsError("invalid-argument", "Medio de pago inválido.");
+  }
+  if (!cart || typeof cart !== "object" || Array.isArray(cart) || Object.keys(cart).length < 1 || Object.keys(cart).length > 30) {
+    throw new HttpsError("invalid-argument", "El carrito está vacío o no es válido.");
+  }
+  if (!/^[a-f0-9]{64}$/.test(trackingToken)) throw new HttpsError("invalid-argument", "Token de seguimiento inválido.");
+  if ((lat !== undefined && (typeof lat !== "number" || lat < -90 || lat > 90)) ||
+      (lng !== undefined && (typeof lng !== "number" || lng < -180 || lng > 180)) ||
+      ((lat === undefined) !== (lng === undefined))) {
+    throw new HttpsError("invalid-argument", "Ubicación GPS inválida.");
+  }
+
+  const ids = Object.keys(cart);
+  const refs = ids.map(id => db.doc("productos/" + id));
+  const snaps = await db.getAll(...refs);
+  let total = 0;
+  const items = {};
+  const detalleItems = [];
+
+  snaps.forEach((snap, index) => {
+    const qty = cart[ids[index]];
+    if (!snap.exists) throw new HttpsError("failed-precondition", "Un producto del carrito ya no existe.");
+    const product = snap.data();
+    if (product.activo !== true) throw new HttpsError("failed-precondition", "Un producto dejó de estar disponible.");
+    if (!Number.isInteger(qty) || qty < 1 || qty > 20) throw new HttpsError("invalid-argument", "Cantidad inválida.");
+    if (typeof product.nombre !== "string" || !Number.isSafeInteger(product.precio) || product.precio < 1) {
+      throw new HttpsError("failed-precondition", "Hay un producto con datos de precio inválidos.");
+    }
+    const subtotal = product.precio * qty;
+    total += subtotal;
+    items[product.nombre] = (items[product.nombre] || 0) + qty;
+    detalleItems.push({ productoId: snap.id, nombre: product.nombre, precioUnitario: product.precio, cantidad: qty, subtotal });
+  });
+
+  if (!Number.isSafeInteger(total) || total < 1 || total > 10000000) {
+    throw new HttpsError("failed-precondition", "El total del pedido no es válido.");
+  }
+
+  const pedidoRef = db.collection("pedidos").doc();
+  const seguimientoRef = db.doc("seguimientos/" + trackingToken);
+  const timestampMs = Date.now();
+  const estadoPago = medioPago === "efectivo_contraentrega" ? "pendiente_cobro_contraentrega" : "pendiente_pago";
+  const pedido = {
+    nombre, direccion, telefono, items, detalleItems, total, estado: "nuevo",
+    medioPago, estadoPago, trackingToken, timestamp: FieldValue.serverTimestamp(), timestampMs
+  };
+  const seguimiento = { estado: "nuevo", timestampMs, pedidoId: pedidoRef.id };
+  if (lat !== undefined) {
+    pedido.clienteLat = lat; pedido.clienteLng = lng;
+    seguimiento.clienteLat = lat; seguimiento.clienteLng = lng;
+  }
+
+  await db.runTransaction(async tx => {
+    const existing = await tx.get(seguimientoRef);
+    if (existing.exists) throw new HttpsError("already-exists", "No se pudo crear el seguimiento. Volvé a intentar.");
+    tx.create(pedidoRef, pedido);
+    tx.create(seguimientoRef, seguimiento);
+  });
+
+  return { ok: true, orderId: pedidoRef.id, total, items, detalleItems };
+});
