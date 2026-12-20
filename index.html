@@ -13,25 +13,20 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="firebase-config.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, doc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
-    authDomain: "aureo-app-3b6f8.firebaseapp.com",
-    projectId: "aureo-app-3b6f8",
-    storageBucket: "aureo-app-3b6f8.firebasestorage.app",
-    messagingSenderId: "432222510175",
-    appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
-  };
+  const firebaseConfig=window.AUREO_FIREBASE_CONFIG;
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
 
   window.firebaseDB = db;
-  window.firebaseAddDoc = addDoc;
   window.firebaseCollection = collection;
+  window.firebaseDoc = doc;
+  window.firebaseWriteBatch = writeBatch;
   window.firebaseServerTimestamp = serverTimestamp;
   window.firebaseReady = true;
   window.dispatchEvent(new Event('firebaseReady'));
@@ -155,8 +150,19 @@
   <div class="fields-section">
     <div class="field-label">Cliente</div>
     <input class="gold-input" id="nombre" type="text" placeholder="Nombre completo" autocomplete="off">
+    <div class="field-label">Teléfono celular (549 + código de área + número)</div>
+    <input class="gold-input" id="telefono" type="tel" inputmode="numeric" maxlength="13" placeholder="549XXXXXXXXXX" autocomplete="tel">
     <div class="field-label">Dirección de entrega</div>
     <input class="gold-input" id="direccion" type="text" placeholder="Calle, número, piso..." autocomplete="off">
+    <div class="field-label">Medio de pago</div>
+    <select class="gold-input" id="medioPago">
+      <option value="mercadopago">Mercado Pago (pendiente de integración)</option>
+      <option value="tarjeta">Tarjeta (pendiente de integración)</option>
+      <option value="transferencia">Transferencia (pendiente de integración)</option>
+      <option value="billetera">Billetera virtual (pendiente de integración)</option>
+      <option value="efectivo_contraentrega">Efectivo contraentrega</option>
+    </select>
+    <div style="font-size:10px;color:var(--text-dim);margin-top:-8px;margin-bottom:14px">En esta versión de prueba no se cobra en línea. Los pagos electrónicos quedan pendientes.</div>
   </div>
 
   <div class="section-title"><span>Comidas</span></div>
@@ -218,6 +224,7 @@
   <a id="linkSeguir" href="#" style="display:none;text-align:center;margin-top:14px;padding:14px;border:1px solid rgba(212,175,55,0.4);border-radius:6px;color:#D4AF37;font-size:12px;letter-spacing:2px;text-transform:uppercase;text-decoration:none;font-weight:600;">🛵 Seguir mi último pedido</a>
 
   <div class="footer-line">AUREO — Calidad que se siente</div>
+  <a href="repartidor.html" style="display:block;text-align:center;margin-top:16px;color:#8A7A5A;font-size:10px;letter-spacing:2px;text-decoration:none">ACCESO REPARTIDOR</a>
 </main>
 
 <div class="toast" id="toast"></div>
@@ -273,8 +280,11 @@
     if(enviando) return;
     const nombre=document.getElementById('nombre').value.trim();
     const direccion=document.getElementById('direccion').value.trim();
+    const telefono=document.getElementById('telefono').value.replace(/\D/g,'');
+    const medioPago=document.getElementById('medioPago').value;
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
+    if(!/^549[0-9]{10}$/.test(telefono)){ mostrarToast('⚠ El teléfono debe tener 13 dígitos y comenzar con 549'); return; }
     if(total===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
     if(!window.firebaseReady){ mostrarToast('⚠ Conectando, esperá un segundo...'); return; }
 
@@ -284,54 +294,98 @@
     btn.textContent='Enviando...';
 
     try{
-      const ubic = await obtenerUbicacion();
-      const ref = await window.firebaseAddDoc(window.firebaseCollection(window.firebaseDB,'pedidos'),{
-        nombre: nombre.toUpperCase(),
-        direccion: direccion.toUpperCase(),
-        items: lista,
-        total: total,
-        estado: 'nuevo',
-        timestamp: window.firebaseServerTimestamp(),
-        timestampMs: Date.now(),
-        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
+      const ubic=await obtenerUbicacion();
+      const chars=new Uint8Array(32);
+      if(!window.crypto || !window.crypto.getRandomValues) throw new Error('Este navegador no permite generar un código seguro de seguimiento.');
+      window.crypto.getRandomValues(chars);
+      const trackingToken=Array.from(chars,b=>b.toString(16).padStart(2,'0')).join('');
+      const codigoEntrega=String(window.crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');
+      const codigoHashBuffer=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(codigoEntrega));
+      const codigoEntregaHash=Array.from(new Uint8Array(codigoHashBuffer),b=>b.toString(16).padStart(2,'0')).join('');
+      const pedidoRef=window.firebaseDoc(window.firebaseCollection(window.firebaseDB,'pedidos'));
+      const codigoRef=window.firebaseDoc(window.firebaseCollection(window.firebaseDB,'codigosEntrega'),pedidoRef.id);
+      const seguimientoRef=window.firebaseDoc(window.firebaseDB,'seguimientos',trackingToken);
+      const estadoPago=medioPago==='efectivo_contraentrega'?'pendiente_cobro_contraentrega':'pendiente_pago';
+      const timestampMs=Date.now();
+      const pedido={
+        nombre:nombre.toUpperCase(),
+        direccion:direccion.toUpperCase(),
+        telefono:telefono,
+        items:{...lista},
+        total:total,
+        estado:'nuevo',
+        timestamp:window.firebaseServerTimestamp(),
+        timestampMs:timestampMs,
+        trackingToken:trackingToken,
+        medioPago:medioPago,
+        estadoPago:estadoPago,
+        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+      };
+      const seguimiento={
+        pedidoId:pedidoRef.id,
+        estado:'nuevo',
+        timestampMs:timestampMs,
+        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+      };
+      const batch=window.firebaseWriteBatch(window.firebaseDB);
+      batch.set(pedidoRef,pedido);
+      batch.set(seguimientoRef,seguimiento);
+      batch.set(codigoRef,{
+        codigoHash:codigoEntregaHash,
+        intentos:0,
+        confirmado:false,
+        creadoMs:timestampMs,
+        trackingToken:trackingToken
       });
+      await batch.commit();
 
-      const linkSeguir = new URL('seguimiento.html?id='+ref.id, location.href).href;
-      try{ localStorage.setItem('aureo_ultimo_pedido', linkSeguir); }catch(e){}
-
-      mostrarToast('✦ ¡Pedido enviado con éxito!');
-
+      const linkSeguir=new URL('seguimiento.html?token='+trackingToken,location.href).href;
+      try{localStorage.setItem('aureo_ultimo_pedido',linkSeguir);}catch(e){}
       let resumen='';
-      for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
-      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
-
+      for(const [item,qty] of Object.entries(lista)){resumen+=`• ${qty}x ${item}\n`;}
+      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📞 *Teléfono:* ${telefono}\n📍 *Dirección:* ${direccion.toUpperCase()}\n💳 *Pago:* ${medioPago} (${estadoPago})\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n🛵 *Seguimiento privado:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
       limpiarPedido();
       document.getElementById('nombre').value='';
+      document.getElementById('telefono').value='';
       document.getElementById('direccion').value='';
-      mostrarToast('✦ ¡Pedido enviado con éxito!');
-
+      mostrarToast('✦ ¡Pedido de prueba creado!');
+      alert('AUREO · CÓDIGO DE ENTREGA\n\n'+codigoEntrega+'\n\nGuardalo y compartilo con el repartidor únicamente cuando recibas tu pedido. Sin este código no podrá cerrar la entrega.');
       window.location.href=`https://wa.me/5491130142476?text=${encodeURIComponent(ticket)}`;
-
-    } catch(err){
+    }catch(err){
       console.error(err);
-      mostrarToast('⚠ Error al enviar. Intentá de nuevo.');
+      const mensaje=err && err.message ? err.message : 'Error inesperado al crear el pedido.';
+      alert('AUREO · NO SE CREÓ EL PEDIDO\\n\\n'+mensaje);
     }
-
     enviando=false;
     btn.disabled=false;
     btn.textContent='Enviar pedido';
   }
 
   function obtenerUbicacion(){
-    return new Promise(res=>{
-      if(!('geolocation' in navigator)) return res(null);
-      let listo=false;
-      const fin=v=>{ if(!listo){ listo=true; res(v); } };
-      setTimeout(()=>fin(null),4000);
+    return new Promise((resolve,reject)=>{
+      if(!window.isSecureContext){
+        return reject(new Error('La ubicación requiere abrir AUREO desde su dirección HTTPS segura.'));
+      }
+      if(!navigator.geolocation){
+        return reject(new Error('Este navegador no ofrece acceso al GPS. Abrí AUREO desde Chrome o desde la aplicación instalada.'));
+      }
       navigator.geolocation.getCurrentPosition(
-        p=>fin({lat:p.coords.latitude,lng:p.coords.longitude}),
-        ()=>fin(null),
-        {enableHighAccuracy:true,timeout:3500,maximumAge:300000}
+        posicion=>{
+          const lat=posicion.coords.latitude;
+          const lng=posicion.coords.longitude;
+          if(!Number.isFinite(lat)||!Number.isFinite(lng)){
+            return reject(new Error('El GPS devolvió coordenadas inválidas. Activá la ubicación e intentá nuevamente.'));
+          }
+          resolve({lat,lng});
+        },
+        error=>{
+          let mensaje='No se pudo obtener tu ubicación GPS.';
+          if(error.code===1) mensaje='Permiso de ubicación denegado. Habilitá Ubicación para AUREO en los permisos del navegador o del teléfono.';
+          if(error.code===2) mensaje='El teléfono no pudo determinar tu ubicación. Activá GPS/Ubicación y probá cerca de una ventana o al aire libre.';
+          if(error.code===3) mensaje='El GPS tardó demasiado. Activá la ubicación del teléfono e intentá nuevamente.';
+          reject(new Error(mensaje));
+        },
+        {enableHighAccuracy:true,timeout:20000,maximumAge:0}
       );
     });
   }
@@ -350,12 +404,8 @@
     t._timer=setTimeout(()=>t.classList.remove('show'),2500);
   }
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(err => console.log('SW error:', err));
-    });
-  }
 </script>
+<a href="repartidor.html" style="position:fixed;right:12px;bottom:12px;z-index:50;background:#151515;border:1px solid #d4af37;color:#d4af37;border-radius:24px;padding:10px 14px;font:600 11px Arial,sans-serif;letter-spacing:1px;text-decoration:none;box-shadow:0 4px 18px #0008">ACCESO REPARTIDOR</a>
 </body>
   </html>
   

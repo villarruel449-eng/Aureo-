@@ -10,7 +10,42 @@ android {
         applicationId 'com.aureo.delivery'
         minSdk 23
         targetSdk 35
-        versionCode 2
-        versionName '1.1'
+        versionCode 4
+        versionName '1.3'
     }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    flavorDimensions += 'environment'
+    productFlavors {
+        staging {
+            dimension 'environment'
+            applicationIdSuffix '.staging'
+            versionNameSuffix '-staging'
+            buildConfigField 'String', 'FIREBASE_API_KEY', '"AIzaSyAzSpzq9gFQBKZ3vmPo5oGduZTnLjo5dIk"'
+            buildConfigField 'String', 'FIREBASE_APP_ID', '"1:84589951409:web:d9671cdb32b98c5c23e590"'
+            buildConfigField 'String', 'FIREBASE_PROJECT_ID', '"aureo-staging-52143"'
+            buildConfigField 'String', 'FIREBASE_STORAGE_BUCKET', '"aureo-staging-52143.firebasestorage.app"'
+            buildConfigField 'String', 'WEB_URL', '"https://aureo-staging.pages.dev/"'
+            buildConfigField 'String', 'WEB_HOST', '"aureo-staging.pages.dev"'
+        }
+        production {
+            dimension 'environment'
+            buildConfigField 'String', 'FIREBASE_API_KEY', '"AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w"'
+            buildConfigField 'String', 'FIREBASE_APP_ID', '"1:432222510175:web:c2b5937ee0138c2df44fea"'
+            buildConfigField 'String', 'FIREBASE_PROJECT_ID', '"aureo-app-3b6f8"'
+            buildConfigField 'String', 'FIREBASE_STORAGE_BUCKET', '"aureo-app-3b6f8.firebasestorage.app"'
+            buildConfigField 'String', 'WEB_URL', '"https://villarruel449-eng.github.io/Aureo-/"'
+            buildConfigField 'String', 'WEB_HOST', '"villarruel449-eng.github.io"'
+        }
+    }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
 }

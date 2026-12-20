@@ -6,21 +6,15 @@
 <title>AUREO — Panel Admin</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#D4AF37">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="firebase-config.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, onSnapshot, doc, getDocFromServer, updateDoc, query, orderBy, getDocs, deleteField } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
-    authDomain: "aureo-app-3b6f8.firebaseapp.com",
-    projectId: "aureo-app-3b6f8",
-    storageBucket: "aureo-app-3b6f8.firebasestorage.app",
-    messagingSenderId: "432222510175",
-    appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
-  };
+  const firebaseConfig = window.AUREO_FIREBASE_CONFIG;
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
@@ -40,6 +34,8 @@
 
   window.firebaseDB = db;
   window.firebaseCollection = collection;
+  window.firebaseGetDocs = getDocs;
+  window.firebaseDeleteField = deleteField;
   window.firebaseOnSnapshot = onSnapshot;
   window.firebaseDoc = doc;
   window.firebaseGetDoc = getDocFromServer;
@@ -119,6 +115,9 @@
   .ubicacion-mapa { width:100%; height:220px; border:0; border-radius:6px; background:var(--bg); display:block; }
   .ubicacion-link { display:inline-block; margin-top:9px; padding:9px 12px; border-radius:5px; background:var(--gold); color:#0A0A0A; text-decoration:none; font-size:10px; font-weight:700; letter-spacing:.5px; }
   .estado-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .asignacion-box { margin:12px 0; padding:12px; border:1px solid var(--border); border-radius:8px; background:rgba(212,175,55,.05); }
+  .asignacion-box label { display:block; color:var(--gold); font-size:10px; font-weight:700; letter-spacing:1px; margin-bottom:8px; }
+  .asignacion-select { width:100%; padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font:12px Montserrat,sans-serif; }
   .estado-btn { flex:1; min-width:80px; padding:8px 4px; border:none; border-radius:4px; font-family:'Montserrat',sans-serif; font-size:10px; font-weight:600; letter-spacing:1px; cursor:pointer; }
   .btn-nuevo { background:rgba(33,150,243,0.2); color:var(--blue); border:1px solid rgba(33,150,243,0.4); }
   .btn-preparando { background:rgba(255,193,7,0.2); color:var(--yellow); border:1px solid rgba(255,193,7,0.4); }
@@ -188,8 +187,10 @@
 
 <script>
 let pedidosCache=[];
+let repartidoresCache=[];
 let filtroActual='todos';
 let unsubscribe=null;
+let unsubscribeRepartidores=null;
 
 async function login(){
   const email=document.getElementById('loginUser').value.trim();
@@ -216,6 +217,7 @@ async function login(){
 
 async function logout(){
   if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+  if(unsubscribeRepartidores){ unsubscribeRepartidores(); unsubscribeRepartidores=null; }
   try{ if(window.firebaseSignOut) await window.firebaseSignOut(); }
   catch(err){ console.error('Error al cerrar sesión:',err); }
 }
@@ -226,15 +228,16 @@ async function mostrarPanel(user){
   document.getElementById('loginScreen').style.display='none';
   document.getElementById('panel').style.display='block';
   const diag=document.getElementById('firebaseDiag');
-  diag.textContent='Proyecto: aureo-app-3b6f8 | UID conectado: '+user.uid+' | Verificando documento admins...';
+  diag.textContent='Proyecto AUREO producción | UID conectado: '+user.uid+' | Verificando documento admins...';
   try{
     await user.getIdToken(true);
     const adminDoc=await window.firebaseGetDoc(window.firebaseDoc(window.firebaseDB,'admins',user.uid));
-    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Documento admins: '+(adminDoc.exists()?'ENCONTRADO':'NO ENCONTRADO');
+    diag.textContent='Proyecto AUREO producción | UID: '+user.uid+' | Documento admins: '+(adminDoc.exists()?'ENCONTRADO':'NO ENCONTRADO');
   }catch(err){
-    diag.textContent='Proyecto: aureo-app-3b6f8 | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
+    diag.textContent='Proyecto AUREO producción | UID: '+user.uid+' | Error al verificar admins: '+(err.code||err.message);
     console.error('Diagnóstico admins:',err);
   }
+  await cargarrepartidores();
   iniciarEscucha();
 }
 
@@ -245,6 +248,7 @@ window.addEventListener('aureoAuthChanged', e=>{
     document.getElementById('loginScreen').style.display='flex';
     document.getElementById('panel').style.display='none';
     if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+    if(unsubscribeRepartidores){ unsubscribeRepartidores(); unsubscribeRepartidores=null; }
   }
 });
 
@@ -265,6 +269,62 @@ function bloqueUbicacionCliente(p){
   return '<div class="ubicacion-cliente"><div class="ubicacion-titulo">UBICACIÓN GPS DEL CLIENTE</div><div class="ubicacion-coords">Latitud: '+lat+' · Longitud: '+lng+'</div><iframe class="ubicacion-mapa" loading="lazy" title="Mapa de ubicación del cliente" referrerpolicy="no-referrer-when-downgrade" src="'+mapaUrl+'"></iframe><a class="ubicacion-link" href="'+abrirUrl+'" target="_blank" rel="noopener">ABRIR EN GOOGLE MAPS</a></div>';
 }
 
+
+async function cargarrepartidores(){
+  const diag=document.getElementById('firebaseDiag');
+  if(unsubscribeRepartidores){unsubscribeRepartidores();unsubscribeRepartidores=null;}
+  repartidoresCache=[];
+  return new Promise(resolve=>{
+    let settled=false;
+    const done=()=>{if(!settled){settled=true;resolve();}};
+    unsubscribeRepartidores=window.firebaseOnSnapshot(
+      window.firebaseCollection(window.firebaseDB,'repartidores'),
+      snapshot=>{
+        repartidoresCache=snapshot.docs.map(d=>{
+          const raw=d.data(), normalized={};
+          for(const [key,value] of Object.entries(raw)){
+            const cleanKey=key.normalize('NFKC').trim();
+            if(!(cleanKey in normalized)||key===cleanKey)normalized[cleanKey]=value;
+          }
+          return {...normalized,uid:d.id};
+        }).filter(r=>r.activo===true);
+        if(diag)diag.textContent='AUREO producción · Repartidores activos: '+repartidoresCache.length;
+        renderTodo();
+        done();
+      },
+      error=>{
+        console.error('No se pudieron cargar repartidores:',error);
+        if(diag)diag.textContent='No se pudieron cargar repartidores: '+(error.code||error.message);
+        done();
+      }
+    );
+    setTimeout(done,8000);
+  });
+}
+
+function opcionesrepartidores(asignadoUid){
+  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
+  const opciones=['<option value="">Sin asignar</option>'];
+  repartidoresCache.forEach(r=>{
+    const nombre=r.nombre||r.email||r.correo||('Repartidor '+r.uid.slice(0,8));
+    const etiqueta=nombre+(r.email&&r.email!==nombre?' · '+r.email:'');
+    opciones.push('<option value="'+esc(r.uid)+'" '+(r.uid===asignadoUid?'selected':'')+'>'+esc(etiqueta)+'</option>');
+  });
+  if(asignadoUid&&!repartidoresCache.some(r=>r.uid===asignadoUid)) opciones.push('<option value="'+esc(asignadoUid)+'" selected>Asignado (no activo o no disponible)</option>');
+  return opciones.join('');
+}
+
+async function asignarRepartidor(pedidoId,uid){
+  try{
+    const elegido=repartidoresCache.find(r=>r.uid===uid);
+    const datos=uid?{repartidorUid:uid,repartidorEmail:elegido.email||elegido.correo||'',repartidorAsignadoMs:Date.now()}:{repartidorUid:window.firebaseDeleteField(),repartidorEmail:window.firebaseDeleteField(),repartidorAsignadoMs:window.firebaseDeleteField()};
+    await window.firebaseUpdateDoc(window.firebaseDoc(window.firebaseDB,'pedidos',pedidoId),datos);
+    mostrarToast(uid?'Pedido asignado correctamente':'Asignación quitada');
+  }catch(err){
+    console.error('Error al asignar repartidor:',err);
+    mostrarToast('No se pudo asignar: '+(err.code||err.message));
+  }
+}
 
 function iniciarEscucha(){
   if(unsubscribe) return;
@@ -312,6 +372,7 @@ function renderTodo(){
         <div class="pedido-info-row"><span>Cliente</span><span>${p.nombre||''}</span></div>
         <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
         ${bloqueUbicacionCliente(p)}
+        <div class="asignacion-box"><label>ASIGNAR REPARTIDOR</label><select class="asignacion-select" onchange="asignarRepartidor('${p.id}',this.value)">${opcionesrepartidores(p.repartidorUid||'')}</select><div style="font-size:10px;color:var(--text-dim);margin-top:7px">Solo aparecen repartidores con cuenta activa.</div></div>
         <div style="margin:10px 0">
           ${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}
         </div>
@@ -320,7 +381,6 @@ function renderTodo(){
           <button class="estado-btn btn-nuevo" onclick="cambiarEstado('${p.id}','nuevo')">Nuevo</button>
           <button class="estado-btn btn-preparando" onclick="cambiarEstado('${p.id}','preparando')">Preparando</button>
           <button class="estado-btn btn-en_camino" onclick="cambiarEstado('${p.id}','en_camino')">En camino</button>
-          <button class="estado-btn btn-entregado" onclick="cambiarEstado('${p.id}','entregado')">Entregado</button>
           <button class="estado-btn btn-cancelado" onclick="cambiarEstado('${p.id}','cancelado')">Cancelar</button>
         </div>
       </div>
