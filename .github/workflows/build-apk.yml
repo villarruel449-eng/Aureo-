@@ -3,7 +3,7 @@ name: Build Aureo Android
 
 on:
   push:
-    branches: [main, release/play-store, aureo/pruebas, apk/staging-cloudflare]
+    branches: [main, release/play-store, aureo/pruebas, apk/staging-cloudflare, fix/whatsapp-gps-staging]
     paths:
       - '.github/workflows/build-apk.yml'
       - 'android/**'
@@ -36,7 +36,7 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build staging APK
-        if: github.ref == 'refs/heads/aureo/pruebas' || github.ref == 'refs/heads/apk/staging-cloudflare'
+        if: github.ref == 'refs/heads/aureo/pruebas' || github.ref == 'refs/heads/apk/staging-cloudflare' || github.ref == 'refs/heads/fix/whatsapp-gps-staging'
         run: gradle --no-daemon :app:assembleStagingDebug
         working-directory: android
 
@@ -50,7 +50,7 @@ jobs:
           retention-days: 30
 
       - name: Build production debug APK
-        if: github.ref != 'refs/heads/aureo/pruebas' && github.ref != 'refs/heads/apk/staging-cloudflare' && github.ref != 'refs/heads/release/play-store'
+        if: github.ref != 'refs/heads/aureo/pruebas' && github.ref != 'refs/heads/apk/staging-cloudflare' && github.ref != 'refs/heads/fix/whatsapp-gps-staging' && github.ref != 'refs/heads/release/play-store'
         run: gradle --no-daemon :app:assembleProductionDebug
         working-directory: android
 
