@@ -23,7 +23,7 @@ android {
             dimension "environment"
             applicationIdSuffix ".staging"
             versionNameSuffix "-staging"
-            buildConfigField "String", "AUREO_START_URL", '"https://raw.githack.com/villarruel449-eng/Aureo-/fix/whatsapp-gps-staging/index.html?appbuild=whatsapp-gps-fix-2"'
+            buildConfigField "String", "AUREO_START_URL", '"https://raw.githack.com/villarruel449-eng/Aureo-/fix/whatsapp-gps-staging/index.html?appbuild=whatsapp-gps-fix-3"'
         }
         production {
             dimension "environment"
@@ -35,8 +35,8 @@ android {
         applicationId 'com.aureo.delivery'
         minSdk 23
         targetSdk 35
-        versionCode 6
-        versionName '1.4.1'
+        versionCode 7
+        versionName '1.4.2'
     }
 
     signingConfigs {
