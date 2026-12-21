@@ -41,7 +41,7 @@ jobs:
         working-directory: android
 
       - name: Upload staging APK
-        if: github.ref == 'refs/heads/aureo/pruebas' || github.ref == 'refs/heads/apk/staging-cloudflare'
+        if: github.ref == 'refs/heads/aureo/pruebas' || github.ref == 'refs/heads/apk/staging-cloudflare' || github.ref == 'refs/heads/fix/whatsapp-gps-staging'
         uses: actions/upload-artifact@v4
         with:
           name: Aureo-Android-STAGING-test-APK
@@ -55,7 +55,7 @@ jobs:
         working-directory: android
 
       - name: Upload production debug APK
-        if: github.ref != 'refs/heads/aureo/pruebas' && github.ref != 'refs/heads/apk/staging-cloudflare' && github.ref != 'refs/heads/release/play-store'
+        if: github.ref != 'refs/heads/aureo/pruebas' && github.ref != 'refs/heads/apk/staging-cloudflare' && github.ref != 'refs/heads/fix/whatsapp-gps-staging' && github.ref != 'refs/heads/release/play-store'
         uses: actions/upload-artifact@v4
         with:
           name: Aureo-Android-production-debug-APK
