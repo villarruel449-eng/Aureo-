@@ -44,7 +44,11 @@ public class MainActivity extends Activity {
                     return false;
                 }
                 if ("https".equals(uri.getScheme())) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (android.content.ActivityNotFoundException ex) {
+                        view.loadUrl(url);
+                    }
                     return true;
                 }
                 return true;
