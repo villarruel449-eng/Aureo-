@@ -298,17 +298,17 @@
     if(enviando) return;
     const nombre=document.getElementById('nombre').value.trim();
     const direccion=document.getElementById('direccion').value.trim();
-    const telefono=document.getElementById('telefono').value.replace(/\\D/g,'');
+    const telefono=document.getElementById('telefono').value.replace(/[^0-9]/g,'');
     const itemsPedido={...lista};
     const totalPedido=total;
     const medioPago=document.getElementById('medioPago').value;
     const medioPagoTexto=document.getElementById('medioPago').selectedOptions[0].text;
+    const nl=String.fromCharCode(10);
 
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
     if(!/^549[0-9]{10}$/.test(telefono)){ mostrarToast('⚠ Ingresá un WhatsApp válido con código de área'); return; }
     if(totalPedido===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
-    if(!window.firebaseReady){ mostrarToast('⚠ El sistema todavía está conectando. Esperá unos segundos.'); return; }
 
     enviando=true;
     const btn=document.getElementById('btnEnviar');
@@ -316,7 +316,7 @@
     btn.textContent='Preparando pedido…';
 
     let ubic=null;
-    let token=crearTokenSeguimiento();
+    const token=crearTokenSeguimiento();
     let pedidoGuardado=false;
     let errorRegistro=null;
 
@@ -331,64 +331,53 @@
       const timestampMs=Date.now();
       const estadoPago=medioPago==='efectivo_contraentrega'?'pendiente_cobro_contraentrega':'pendiente_pago';
       const pedidoData={
-        nombre:nombre.toUpperCase(),
-        direccion:direccion.toUpperCase(),
-        telefono,
-        items:itemsPedido,
-        total:totalPedido,
-        estado:'nuevo',
-        medioPago,
-        estadoPago,
-        trackingToken:token,
-        timestamp:window.firebaseServerTimestamp(),
-        timestampMs,
-        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+        nombre:nombre.toUpperCase(),direccion:direccion.toUpperCase(),telefono,
+        items:itemsPedido,total:totalPedido,estado:'nuevo',medioPago,estadoPago,
+        trackingToken:token,timestamp:window.firebaseServerTimestamp?window.firebaseServerTimestamp():new Date(),
+        timestampMs,...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
       };
-      const seguimientoData={
-        estado:'nuevo',
-        timestampMs,
-        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
-      };
+      const seguimientoData={estado:'nuevo',timestampMs,...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})};
 
-      try{
-        await Promise.race([
-          window.firebaseCreateOrder(pedidoData,seguimientoData),
-          new Promise((_,reject)=>setTimeout(()=>reject(new Error('La conexión con el servidor tardó más de 15 segundos.')),15000))
-        ]);
-        pedidoGuardado=true;
-      }catch(err){
-        errorRegistro=err;
-        console.error('AUREO: no se pudo confirmar el registro del pedido:',err);
+      if(window.firebaseReady && window.firebaseCreateOrder){
+        try{
+          await Promise.race([
+            window.firebaseCreateOrder(pedidoData,seguimientoData),
+            new Promise((_,reject)=>setTimeout(()=>reject(new Error('La conexión con el servidor tardó más de 15 segundos.')),15000))
+          ]);
+          pedidoGuardado=true;
+        }catch(err){
+          errorRegistro=err;
+          console.error('AUREO: no se pudo confirmar el registro del pedido:',err);
+        }
+      }else{
+        errorRegistro=new Error('Firebase todavía no está conectado.');
       }
 
-      const resumen=Object.entries(itemsPedido).map(([item,qty])=>'• '+qty+'x '+item).join('\\n');
+      const resumen=Object.entries(itemsPedido).map(([item,qty])=>'• '+qty+'x '+item).join(nl);
       const linkSeguir=pedidoGuardado?new URL('seguimiento.html?token='+token,location.href).href:null;
-      if(linkSeguir){ try{localStorage.setItem('aureo_ultimo_pedido_v2',linkSeguir);}catch(e){} }
-
+      if(linkSeguir){try{localStorage.setItem('aureo_ultimo_pedido_v2',linkSeguir);}catch(e){}}
       const mapa=ubic?'https://maps.google.com/?q='+ubic.lat+','+ubic.lng:null;
-      let ticket='✨ *AUREO — TICKET DIGITAL* ✨\\n'
-        +'👤 *Cliente:* '+nombre.toUpperCase()+'\\n'
-        +'📍 *Dirección:* '+direccion.toUpperCase()+'\\n'
-        +'📲 *WhatsApp:* '+telefono+'\\n'
-        +'━━━━━━━━━━━━━━━━━━\\n'+resumen+'\\n'
-        +'━━━━━━━━━━━━━━━━━━\\n'
-        +'💰 *TOTAL: '+formatPrice(totalPedido)+'*\\n'
-        +'💳 *Medio de pago:* '+medioPagoTexto+'\\n';
-      if(mapa) ticket+='🗺️ *Ubicación del cliente:*\\n'+mapa+'\\n📌 Coordenadas: '+ubic.lat.toFixed(6)+', '+ubic.lng.toFixed(6)+'\\n';
-      if(linkSeguir) ticket+='🛵 *Seguí tu pedido en vivo:*\\n'+linkSeguir+'\\n';
-      if(!pedidoGuardado) ticket+='⚠️ *Aviso:* la app no pudo confirmar el registro automático. Tomar este mensaje como solicitud pendiente de confirmación manual. No informar el pedido como confirmado hasta verificarlo.\\n';
+
+      let ticket='✨ *AUREO — TICKET DIGITAL* ✨'+nl
+        +'👤 *Cliente:* '+nombre.toUpperCase()+nl
+        +'📍 *Dirección:* '+direccion.toUpperCase()+nl
+        +'📲 *WhatsApp:* '+telefono+nl
+        +'━━━━━━━━━━━━━━━━━━'+nl+resumen+nl
+        +'━━━━━━━━━━━━━━━━━━'+nl
+        +'💰 *TOTAL: '+formatPrice(totalPedido)+'*'+nl
+        +'💳 *Medio de pago:* '+medioPagoTexto+nl;
+      if(mapa) ticket+='🗺️ *Ubicación del cliente:*'+nl+mapa+nl+'📌 Coordenadas: '+ubic.lat.toFixed(6)+', '+ubic.lng.toFixed(6)+nl;
+      if(linkSeguir) ticket+='🛵 *Seguí tu pedido en vivo:*'+nl+linkSeguir+nl;
+      if(!pedidoGuardado) ticket+='⚠️ *Aviso:* la app no pudo confirmar el registro automático. Este mensaje queda como solicitud pendiente de confirmación manual. No informar el pedido como confirmado hasta verificarlo.'+nl;
       ticket+='Pedido desde App AUREO 📲';
 
-      mostrarDiagnosticoGPS(
-        (pedidoGuardado?'PEDIDO REGISTRADO. ':'REGISTRO AUTOMÁTICO NO CONFIRMADO. ')
+      mostrarDiagnosticoGPS((pedidoGuardado?'PEDIDO REGISTRADO. ':'REGISTRO AUTOMÁTICO NO CONFIRMADO. ')
         +(ubic?'GPS incluido en el ticket.':'Sin coordenadas GPS.')
-        +(errorRegistro?' Detalle: '+(errorRegistro.code||errorRegistro.message||'error de conexión'):'')
-      );
-      mostrarToast(pedidoGuardado?'✦ Pedido registrado. Abriendo WhatsApp…':'⚠ Abriendo WhatsApp para confirmar manualmente…');
+        +(errorRegistro?' Detalle: '+(errorRegistro.code||errorRegistro.message||'error de conexión'):''));
+      mostrarToast(pedidoGuardado?'✦ Pedido registrado. Abriendo WhatsApp…':'⚠ Abriendo WhatsApp para confirmación manual…');
 
-      // Se abre WhatsApp incluso si el guardado automático falla; el mensaje informa el estado real.
-      const waUrl='https://wa.me/5491130142476?text='+encodeURIComponent(ticket);
-      window.location.href=waUrl;
+      // Abrir WhatsApp también cuando falle Firebase, sin fingir que el pedido quedó registrado.
+      window.location.href='https://wa.me/5491130142476?text='+encodeURIComponent(ticket);
     }catch(err){
       console.error('AUREO enviarTicket:',err);
       mostrarDiagnosticoGPS('No se pudo preparar el pedido: '+(err.message||'error inesperado'));
