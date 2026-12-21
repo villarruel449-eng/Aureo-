@@ -1,4 +1,5 @@
 name: Build Aureo Android
+# STAGING APK for Cloudflare Pages; separate package ID from production
 
 on:
   push:
