@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
-  import { getAureoFirebaseConfig } from "./firebase-config.js?v=whatsapp-gps-fix-1";
+  import { getAureoFirebaseConfig } from "./firebase-config.js?v=whatsapp-gps-fix-3";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { initializeFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -395,20 +395,31 @@
   }
 
   function obtenerUbicacion(){
-    return new Promise(res=>{
-      if(!navigator.geolocation) return res({ubicacion:null,motivo:'El dispositivo no ofrece geolocalización.'});
-      let terminado=false;
-      const finalizar=v=>{if(!terminado){terminado=true;res(v);}};
-      const reloj=setTimeout(()=>finalizar({ubicacion:null,motivo:'GPS sin respuesta dentro de 6 segundos.'}),6500);
-      navigator.geolocation.getCurrentPosition(
-        p=>{clearTimeout(reloj);finalizar({ubicacion:{lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy},motivo:''});},
-        err=>{
-          clearTimeout(reloj);
-          const motivos={1:'Permiso de ubicación denegado.',2:'No se pudo determinar la ubicación.',3:'El GPS tardó demasiado.'};
-          finalizar({ubicacion:null,motivo:motivos[err.code]||'Ubicación no disponible.'});
-        },
-        {enableHighAccuracy:false,timeout:6000,maximumAge:120000}
-      );
+    return new Promise(async res=>{
+      if(!navigator.geolocation) return res({ubicacion:null,motivo:'Este navegador no ofrece geolocalización.'});
+      const intento=(opciones)=>new Promise(resolve=>{
+        let cerrado=false;
+        const timer=setTimeout(()=>{if(!cerrado){cerrado=true;resolve({ubicacion:null,motivo:'El proveedor de ubicación no respondió a tiempo.'});}},opciones.timeout+1500);
+        navigator.geolocation.getCurrentPosition(
+          p=>{
+            if(cerrado)return; cerrado=true; clearTimeout(timer);
+            resolve({ubicacion:{lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy},motivo:''});
+          },
+          e=>{
+            if(cerrado)return; cerrado=true; clearTimeout(timer);
+            const m={1:'Permiso de ubicación denegado en Android.',2:'Android no pudo determinar la ubicación. Revisá que Ubicación esté activada.',3:'La primera búsqueda GPS agotó el tiempo.'};
+            resolve({ubicacion:null,motivo:m[e.code]||'Ubicación no disponible (código '+e.code+').' });
+          },
+          opciones
+        );
+      });
+      // Primero solicita una posición precisa; si tarda, usa ubicación aproximada por redes.
+      let r=await intento({enableHighAccuracy:true,timeout:15000,maximumAge:0});
+      if(r.ubicacion) return res(r);
+      const primerMotivo=r.motivo;
+      r=await intento({enableHighAccuracy:false,timeout:15000,maximumAge:30000});
+      if(r.ubicacion) return res(r);
+      res({ubicacion:null,motivo:primerMotivo+' Segundo intento: '+r.motivo});
     });
   }
 
