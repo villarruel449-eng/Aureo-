@@ -23,7 +23,7 @@ android {
             dimension "environment"
             applicationIdSuffix ".staging"
             versionNameSuffix "-staging"
-            buildConfigField "String", "AUREO_START_URL", '"https://raw.githack.com/villarruel449-eng/Aureo-/aureo/pruebas/index.html?appbuild=13"'
+            buildConfigField "String", "AUREO_START_URL", '"https://aureo-staging.pages.dev/"'
         }
         production {
             dimension "environment"
