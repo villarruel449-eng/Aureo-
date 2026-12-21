@@ -14,14 +14,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
 <script type="module">
-  import { getAureoFirebaseConfig } from "./firebase-config.js?v=473abb3";
+  import { getAureoFirebaseConfig } from "./firebase-config.js?v=whatsapp-gps-fix-1";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { initializeFirestore, collection, doc, writeBatch, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
   const firebaseConfig = getAureoFirebaseConfig();
 
   const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
+  const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
   window.firebaseDB = db;
   window.firebaseAddDoc = addDoc;
@@ -298,78 +298,105 @@
     if(enviando) return;
     const nombre=document.getElementById('nombre').value.trim();
     const direccion=document.getElementById('direccion').value.trim();
+    const telefono=document.getElementById('telefono').value.replace(/\\D/g,'');
+    const itemsPedido={...lista};
+    const totalPedido=total;
+    const medioPago=document.getElementById('medioPago').value;
+    const medioPagoTexto=document.getElementById('medioPago').selectedOptions[0].text;
+
     if(!nombre){ mostrarToast('⚠ Ingresá tu nombre'); return; }
     if(!direccion){ mostrarToast('⚠ Ingresá la dirección'); return; }
-    const telefono = document.getElementById('telefono').value.replace(/\D/g,'');
     if(!/^549[0-9]{10}$/.test(telefono)){ mostrarToast('⚠ Ingresá un WhatsApp válido con código de área'); return; }
-    if(total===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
-    if(!window.firebaseReady){ mostrarToast('⚠ Conectando, esperá un segundo...'); return; }
+    if(totalPedido===0){ mostrarToast('⚠ Seleccioná al menos un producto'); return; }
+    if(!window.firebaseReady){ mostrarToast('⚠ El sistema todavía está conectando. Esperá unos segundos.'); return; }
 
     enviando=true;
     const btn=document.getElementById('btnEnviar');
     btn.disabled=true;
-    btn.textContent='Enviando...';
+    btn.textContent='Preparando pedido…';
+
+    let ubic=null;
+    let token=crearTokenSeguimiento();
+    let pedidoGuardado=false;
+    let errorRegistro=null;
 
     try{
-      mostrarDiagnosticoGPS('Solicitando ubicación al teléfono…');
-      const resultadoUbicacion = await obtenerUbicacion();
-      const ubic = resultadoUbicacion.ubicacion;
-      if(ubic){
-        mostrarDiagnosticoGPS('GPS OK. Coordenadas recibidas: ' + ubic.lat.toFixed(6) + ', ' + ubic.lng.toFixed(6) + '. Guardando pedido…');
-      }else{
-        mostrarDiagnosticoGPS('GPS SIN COORDENADAS: ' + resultadoUbicacion.motivo + ' El pedido seguirá sin ubicación.');
-      }
-      const token = crearTokenSeguimiento();
-      const timestampMs = Date.now();
-      const medioPago = document.getElementById('medioPago').value;
-      const estadoPago = medioPago === 'efectivo_contraentrega' ? 'pendiente_cobro_contraentrega' : 'pendiente_pago';
-      await window.firebaseCreateOrder({
-        nombre: nombre.toUpperCase(),
-        direccion: direccion.toUpperCase(),
+      mostrarDiagnosticoGPS('Buscando ubicación. El pedido no se bloqueará si el GPS tarda…');
+      const resultadoUbicacion=await obtenerUbicacion();
+      ubic=resultadoUbicacion.ubicacion;
+      mostrarDiagnosticoGPS(ubic
+        ? 'Ubicación obtenida. Registrando pedido…'
+        : 'No se obtuvo GPS ('+resultadoUbicacion.motivo+'). El pedido continuará sin coordenadas.');
+
+      const timestampMs=Date.now();
+      const estadoPago=medioPago==='efectivo_contraentrega'?'pendiente_cobro_contraentrega':'pendiente_pago';
+      const pedidoData={
+        nombre:nombre.toUpperCase(),
+        direccion:direccion.toUpperCase(),
         telefono,
-        items: lista,
-        total: total,
-        estado: 'nuevo',
+        items:itemsPedido,
+        total:totalPedido,
+        estado:'nuevo',
         medioPago,
         estadoPago,
-        trackingToken: token,
-        timestamp: window.firebaseServerTimestamp(),
+        trackingToken:token,
+        timestamp:window.firebaseServerTimestamp(),
         timestampMs,
-        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
-      }, {
-        estado: 'nuevo',
+        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+      };
+      const seguimientoData={
+        estado:'nuevo',
         timestampMs,
-        ...(ubic ? { clienteLat: ubic.lat, clienteLng: ubic.lng } : {})
-      });
+        ...(ubic?{clienteLat:ubic.lat,clienteLng:ubic.lng}:{})
+      };
 
-      mostrarDiagnosticoGPS(ubic
-        ? 'FIREBASE OK: pedido guardado con clienteLat y clienteLng. Coordenadas: ' + ubic.lat.toFixed(6) + ', ' + ubic.lng.toFixed(6)
-        : 'FIREBASE OK: pedido guardado, pero SIN clienteLat/clienteLng porque el teléfono no entregó GPS.');
-      const linkSeguir = new URL('seguimiento.html?token='+token, location.href).href;
-      try{ localStorage.setItem('aureo_ultimo_pedido_v2', linkSeguir); }catch(e){}
+      try{
+        await Promise.race([
+          window.firebaseCreateOrder(pedidoData,seguimientoData),
+          new Promise((_,reject)=>setTimeout(()=>reject(new Error('La conexión con el servidor tardó más de 15 segundos.')),15000))
+        ]);
+        pedidoGuardado=true;
+      }catch(err){
+        errorRegistro=err;
+        console.error('AUREO: no se pudo confirmar el registro del pedido:',err);
+      }
 
-      mostrarToast('✦ ¡Pedido enviado con éxito!');
+      const resumen=Object.entries(itemsPedido).map(([item,qty])=>'• '+qty+'x '+item).join('\\n');
+      const linkSeguir=pedidoGuardado?new URL('seguimiento.html?token='+token,location.href).href:null;
+      if(linkSeguir){ try{localStorage.setItem('aureo_ultimo_pedido_v2',linkSeguir);}catch(e){} }
 
-      let resumen='';
-      for(const [item,qty] of Object.entries(lista)){ resumen+=`• ${qty}x ${item}\n`; }
-      const ticket=`✨ *AUREO — TICKET DIGITAL* ✨\n👤 *Cliente:* ${nombre.toUpperCase()}\n📍 *Dirección:* ${direccion.toUpperCase()}\n📲 *WhatsApp:* ${telefono}\n━━━━━━━━━━━━━━━━━━\n${resumen}━━━━━━━━━━━━━━━━━━\n💰 *TOTAL: ${formatPrice(total)}*\n💳 *Medio de pago:* ${document.getElementById('medioPago').selectedOptions[0].text}\n🛵 *Seguí tu pedido en vivo:*\n${linkSeguir}\nPedido desde App AUREO 📲`;
+      const mapa=ubic?'https://maps.google.com/?q='+ubic.lat+','+ubic.lng:null;
+      let ticket='✨ *AUREO — TICKET DIGITAL* ✨\\n'
+        +'👤 *Cliente:* '+nombre.toUpperCase()+'\\n'
+        +'📍 *Dirección:* '+direccion.toUpperCase()+'\\n'
+        +'📲 *WhatsApp:* '+telefono+'\\n'
+        +'━━━━━━━━━━━━━━━━━━\\n'+resumen+'\\n'
+        +'━━━━━━━━━━━━━━━━━━\\n'
+        +'💰 *TOTAL: '+formatPrice(totalPedido)+'*\\n'
+        +'💳 *Medio de pago:* '+medioPagoTexto+'\\n';
+      if(mapa) ticket+='🗺️ *Ubicación del cliente:*\\n'+mapa+'\\n📌 Coordenadas: '+ubic.lat.toFixed(6)+', '+ubic.lng.toFixed(6)+'\\n';
+      if(linkSeguir) ticket+='🛵 *Seguí tu pedido en vivo:*\\n'+linkSeguir+'\\n';
+      if(!pedidoGuardado) ticket+='⚠️ *Aviso:* la app no pudo confirmar el registro automático. Tomar este mensaje como solicitud pendiente de confirmación manual. No informar el pedido como confirmado hasta verificarlo.\\n';
+      ticket+='Pedido desde App AUREO 📲';
 
-      limpiarPedido();
-      document.getElementById('nombre').value='';
-      document.getElementById('direccion').value='';
-      document.getElementById('telefono').value='';
-      mostrarToast('✦ ¡Pedido enviado con éxito!');
+      mostrarDiagnosticoGPS(
+        (pedidoGuardado?'PEDIDO REGISTRADO. ':'REGISTRO AUTOMÁTICO NO CONFIRMADO. ')
+        +(ubic?'GPS incluido en el ticket.':'Sin coordenadas GPS.')
+        +(errorRegistro?' Detalle: '+(errorRegistro.code||errorRegistro.message||'error de conexión'):'')
+      );
+      mostrarToast(pedidoGuardado?'✦ Pedido registrado. Abriendo WhatsApp…':'⚠ Abriendo WhatsApp para confirmar manualmente…');
 
-      window.location.href=`https://wa.me/5491130142476?text=${encodeURIComponent(ticket)}`;
-
-    } catch(err){
-      console.error(err);
-      mostrarToast('⚠ Error al enviar. Intentá de nuevo.');
+      // Se abre WhatsApp incluso si el guardado automático falla; el mensaje informa el estado real.
+      const waUrl='https://wa.me/5491130142476?text='+encodeURIComponent(ticket);
+      window.location.href=waUrl;
+    }catch(err){
+      console.error('AUREO enviarTicket:',err);
+      mostrarDiagnosticoGPS('No se pudo preparar el pedido: '+(err.message||'error inesperado'));
+      mostrarToast('⚠ No se pudo preparar el pedido. Revisá los datos e intentá otra vez.');
+      enviando=false;
+      btn.disabled=false;
+      btn.textContent='Enviar pedido';
     }
-
-    enviando=false;
-    btn.disabled=false;
-    btn.textContent='Enviar pedido';
   }
 
   function mostrarDiagnosticoGPS(mensaje){
@@ -380,29 +407,18 @@
 
   function obtenerUbicacion(){
     return new Promise(res=>{
-      if(!('geolocation' in navigator)){
-        return res({ubicacion:null, motivo:'Este dispositivo o navegador no ofrece geolocalización.'});
-      }
-      let listo=false;
-      const fin=v=>{ if(!listo){ listo=true; res(v); } };
-      const temporizador=setTimeout(()=>fin({
-        ubicacion:null,
-        motivo:'La ubicación tardó demasiado. Activá el GPS y volvé a intentar.'
-      }),12000);
+      if(!navigator.geolocation) return res({ubicacion:null,motivo:'El dispositivo no ofrece geolocalización.'});
+      let terminado=false;
+      const finalizar=v=>{if(!terminado){terminado=true;res(v);}};
+      const reloj=setTimeout(()=>finalizar({ubicacion:null,motivo:'GPS sin respuesta dentro de 6 segundos.'}),6500);
       navigator.geolocation.getCurrentPosition(
-        p=>{
-          clearTimeout(temporizador);
-          fin({ubicacion:{lat:p.coords.latitude,lng:p.coords.longitude},motivo:''});
-        },
+        p=>{clearTimeout(reloj);finalizar({ubicacion:{lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy},motivo:''});},
         err=>{
-          clearTimeout(temporizador);
-          let motivo='No se pudo obtener la ubicación.';
-          if(err.code===1) motivo='Permiso de ubicación denegado. Habilitá Ubicación para AUREO en Ajustes del teléfono.';
-          if(err.code===2) motivo='No hay señal de ubicación. Activá el GPS/Ubicación del teléfono y probá nuevamente.';
-          if(err.code===3) motivo='Se agotó el tiempo para obtener la ubicación. Activá el GPS y probá nuevamente.';
-          fin({ubicacion:null,motivo});
+          clearTimeout(reloj);
+          const motivos={1:'Permiso de ubicación denegado.',2:'No se pudo determinar la ubicación.',3:'El GPS tardó demasiado.'};
+          finalizar({ubicacion:null,motivo:motivos[err.code]||'Ubicación no disponible.'});
         },
-        {enableHighAccuracy:true,timeout:11000,maximumAge:0}
+        {enableHighAccuracy:false,timeout:6000,maximumAge:120000}
       );
     });
   }
