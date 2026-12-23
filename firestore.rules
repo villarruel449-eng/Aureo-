@@ -1,9 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Administrador: el dueño de la cuenta (UID fijo, verificado por Firebase
+    // Authentication) o cualquier otro UID con documento en /admins.
+    // El UID fijo evita depender de que el documento admins/{uid} exista o
+    // se haya escrito exactamente igual en la consola.
     function isAdmin() {
       return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && (request.auth.uid == 'PVxGOjre4VTgTh0iHcdQiE8s0Bw1'
+            || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     // Este documento se crea manualmente desde Firebase Console.

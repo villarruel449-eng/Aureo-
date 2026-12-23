@@ -237,6 +237,7 @@ window.addEventListener('aureoAuthChanged', e=>{
     if(unsubscribe){ unsubscribe(); unsubscribe=null; }
   }
 });
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function formatPrice(n){ return '$'+(n||0).toLocaleString('es-AR'); }
 function formatFecha(ts){ return new Date(ts).toLocaleDateString('es-AR'); }
 function formatHora(ts){ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
@@ -310,7 +311,7 @@ function renderTodo(){
       <div class="pedido-header" onclick="this.nextElementSibling.classList.toggle('open')">
         <div>
           <div class="pedido-num">#${p.id.slice(-4).toUpperCase()}</div>
-          <div class="pedido-nombre">${p.nombre||'Sin nombre'}</div>
+          <div class="pedido-nombre">${esc(p.nombre||'Sin nombre')}</div>
           <div class="pedido-meta">${p.timestampMs?formatFecha(p.timestampMs)+' · '+formatHora(p.timestampMs):''}</div>
         </div>
         <div style="text-align:right">
@@ -319,8 +320,8 @@ function renderTodo(){
         </div>
       </div>
       <div class="pedido-body">
-        <div class="pedido-info-row"><span>Dirección</span><span>${p.direccion||''}</span></div>
-        <div style="margin:8px 0">${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${qty}x</span><span>${item}</span></div>`).join(''):''}</div>
+        <div class="pedido-info-row"><span>Dirección</span><span>${esc(p.direccion||'')}</span></div>
+        <div style="margin:8px 0">${p.items?Object.entries(p.items).map(([item,qty])=>`<div class="pedido-item"><span>${esc(qty)}x</span><span>${esc(item)}</span></div>`).join(''):''}</div>
         <div class="pedido-total"><span>Total</span><span>${formatPrice(p.total)}</span></div>
       </div>
     </div>`).join('');

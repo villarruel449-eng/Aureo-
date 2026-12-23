@@ -42,10 +42,10 @@
   <div class="login-box">
     <div class="logo">AURE<span>O</span></div>
     <div class="sub" style="margin-bottom:18px">Panel repartidor</div>
-    <input id="u" type="text" placeholder="Usuario" autocomplete="off">
+    <input id="u" type="email" placeholder="Correo" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
     <input id="p" type="password" placeholder="Contraseña">
     <button class="btn btn-go" onclick="entrar()">Ingresar</button>
-    <div class="err" id="err">Usuario o contraseña incorrectos</div>
+    <div class="err" id="err">Correo o contraseña incorrectos</div>
   </div>
 </div>
 
@@ -62,6 +62,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
   import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
   const app = initializeApp({
     apiKey: "AIzaSyCwwYc6J3cKm0iAbtBfWFEjqaQGe9k0v8w",
@@ -72,31 +73,38 @@
     appId: "1:432222510175:web:c2b5937ee0138c2df44fea"
   });
   const db = getFirestore(app);
+  const auth = getAuth(app);
+  const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(e => console.warn('persistencia', e));
 
-  const USUARIO = 'aureo', PASSWORD = 'admin2026';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = n => '$' + (n || 0).toLocaleString('es-AR');
   const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 2500); };
 
-  let pedidos = [], watchId = null, activoId = null, ultimoEnvio = 0, wakeLock = null, escuchando = false;
+  let pedidos = [], watchId = null, activoId = null, ultimoEnvio = 0, wakeLock = null, escuchando = false, unsubscribe = null;
   try { activoId = localStorage.getItem('aureo_entrega_activa'); } catch (e) {}
 
-  window.entrar = () => {
-    if (document.getElementById('u').value.trim() === USUARIO && document.getElementById('p').value.trim() === PASSWORD) {
-      try { sessionStorage.setItem('aureo_admin_auth', '1'); } catch (e) {}
-      mostrar();
-    } else document.getElementById('err').style.display = 'block';
+  window.entrar = async () => {
+    const err = document.getElementById('err');
+    err.style.display = 'none';
+    try {
+      await persistenceReady;
+      await signInWithEmailAndPassword(auth, document.getElementById('u').value.trim(), document.getElementById('p').value);
+    } catch (e) {
+      console.error(e);
+      err.style.display = 'block';
+    }
   };
   function mostrar() {
     document.getElementById('login').style.display = 'none';
     if (!escuchando) { escuchando = true; escuchar(); }
   }
-  let auth = false;
-  try { auth = sessionStorage.getItem('aureo_admin_auth') === '1'; } catch (e) {}
-  if (auth) mostrar();
+  onAuthStateChanged(auth, user => {
+    if (user) mostrar();
+    else { document.getElementById('login').style.display = 'flex'; if (unsubscribe) { unsubscribe(); unsubscribe = null; escuchando = false; } }
+  });
 
   function escuchar() {
-    onSnapshot(collection(db, 'pedidos'), snap => {
+    unsubscribe = onSnapshot(collection(db, 'pedidos'), snap => {
       pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
         .filter(p => p.estado === 'preparando' || p.estado === 'en_camino')
         .sort((a, b) => (a.timestampMs || 0) - (b.timestampMs || 0));
@@ -178,6 +186,7 @@
     try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watchId !== null) pedirPantalla(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') window.entrar(); });
 </script>
 </body>
 </html>
